@@ -8,7 +8,7 @@ Web: **https://davidguv.github.io/biosfera/**
 
 Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias con `npm ci`, ejecuta las pruebas, compila para `/biosfera/` y despliega `dist/` en GitHub Pages.
 
-- Configuración necesaria: Settings → Pages → Build and deployment → Source → **GitHub Actions**. La conexión necesita permiso de Pages para activarlo por API; el propietario puede seleccionarlo directamente en GitHub.
+- GitHub Pages está configurado con **GitHub Actions** como fuente (Settings → Pages → Build and deployment). Cada publicación usa HTTPS en la URL indicada arriba.
 - También se puede lanzar desde Actions → Deploy GitHub Pages → Run workflow.
 - Comprobación local: `npm ci && npm test && npm run build:pages`.
 - Ya no es necesario regenerar ni actualizar `docs/`: esa carpeta conserva el primer despliegue preparado, pero el workflow publica directamente `dist/`.
