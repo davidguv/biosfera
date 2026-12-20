@@ -16,8 +16,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # This repository uses Git's SHA-256 object format.
+      - name: Initialize SHA-256 checkout
+        run: git init --object-format=sha256
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - name: Verify triggering commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
