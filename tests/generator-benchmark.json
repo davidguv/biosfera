@@ -1,0 +1,25 @@
+{
+  "backend": "wasm-worker kernel (Node measurement)",
+  "kernelBytes": 11086,
+  "hostImports": 0,
+  "results": [
+    {
+      "width": 128,
+      "cpuMs": 17.86,
+      "wallMs": 24.92,
+      "bytes": 131072
+    },
+    {
+      "width": 512,
+      "cpuMs": 147.39,
+      "wallMs": 246.8,
+      "bytes": 2097152
+    },
+    {
+      "width": 2048,
+      "cpuMs": 1424.47,
+      "wallMs": 2248.47,
+      "bytes": 27262976
+    }
+  ]
+}

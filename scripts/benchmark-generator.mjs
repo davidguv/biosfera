@@ -1,0 +1,4 @@
+import {readFileSync,writeFileSync} from 'node:fs';import {createPlanetEngine} from '../planet-generator.js';import {planetGenome} from '../planet-genome.js';
+const bytes=readFileSync(new URL('../planet-kernel.wasm',import.meta.url)),engine=await createPlanetEngine(bytes),results=[];
+for(const width of [128,512,2048]){const data=await engine.generate(planetGenome({id:42,mass:1,appearanceSeed:813191,surfaceFamily:0},'rock'),width);results.push({width,cpuMs:+data.cpuMs.toFixed(2),wallMs:+data.wallMs.toFixed(2),bytes:data.pixels.length+data.packed.length+data.normals.length+data.clouds.length});}
+const report={backend:'wasm-worker kernel (Node measurement)',kernelBytes:bytes.length,hostImports:engine.imports.length,results};writeFileSync(new URL('../tests/generator-benchmark.json',import.meta.url),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));

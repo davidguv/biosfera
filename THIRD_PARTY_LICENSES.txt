@@ -1,0 +1,52 @@
+Biosfera utiliza Three.js. Su licencia se reproduce a continuación.
+
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+PLANETARY TEXTURE ASSETS (added 2026-12-14)
+
+Solar System Scope / INOVE: https://www.solarsystemscope.com/textures/
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Maps based on NASA imagery/elevation data, adjusted by Solar System Scope.
+Included: Sun, Mercury, Venus atmosphere, Earth day/cloud/normal/specular,
+Moon, Mars, Jupiter, Saturn, Uranus and Neptune.
+Modifications: resized and converted to WebP; relief/roughness channel packs
+are artistic derivatives (not independently validated elevation maps).
+Original source filenames and SHA-256 hashes: assets/texture-manifest.json.
+
+Textures for Planets: https://www.texturesforplanets.com/
+Packs: https://www.texturesforplanets.com/texture-packs.shtml
+The website describes its starter collections as royalty-free textures for
+use in projects (checked 2026-12-14). Included: Terrestrial Worlds, Gas Giants,
+Habitable Worlds, Inhospitable Worlds, and Clouds (20 source maps).
+Modifications: resized/compressed to WebP, normalized cloud alpha and derived
+artistic relief/roughness/emission channel packs. These are fictional worlds,
+not maps of observed exoplanets. No additional redistribution rights beyond
+the original authors' terms are asserted.
+
+BUILD TOOLING (not shipped to the browser)
+@lasm/emscripten-linux-x64 6.0.9-lasm.1 supplies Clang/wasm-ld for the optional
+native kernel build. LLVM is Apache-2.0 WITH LLVM-exception; toolchain notices
+and component licenses are in the package's licenses/ directory. The kernel
+uses -nostdlib and has no WASI/host imports. The game ships our compiled kernel,
+not the native compiler archive or its system libraries.

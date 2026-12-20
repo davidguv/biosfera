@@ -1,0 +1,15 @@
+node_modules/
+.toolchain/
+__pycache__/
+
+# Generated builds, local tooling and downloaded originals
+dist/
+JUGAR.html
+assets/source-packs/
+assets/textures/
+tests/*.png
+playwright-report/
+test-results/
+.env
+.env.*
+*.log

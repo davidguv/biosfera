@@ -1,0 +1,176 @@
+# Biosfera · Alpha 0.9
+
+Laboratorio astronómico 3D para navegador en español. Three.js + Vite; sin cuentas, pagos ni recursos gráficos remotos.
+
+## Jugar online y publicar
+
+Web: **https://davidguv.github.io/biosfera/**
+
+GitHub Pages publica automáticamente la carpeta `docs/` de `main`. El repositorio incluye tanto el código fuente como la versión compilada.
+
+Para publicar cambios del juego:
+
+```sh
+npm ci
+npm run publish:pages
+# Revisar cambios, hacer commit del código y docs/, y push a main.
+```
+
+- En Settings → Pages: **Deploy from a branch**, rama **main**, carpeta **/docs**.
+- `npm run publish:pages` ejecuta las pruebas, compila para `/biosfera/` y prepara `docs/`.
+- La compilación no se ejecuta en GitHub: la conexión actual carece del permiso `workflow`. No basta con subir cambios del fuente; hay que regenerar `docs/` antes del commit.
+- `npm run build` y `npm run standalone` conservan su comportamiento.
+- `planet-kernel.wasm` está versionado; no hace falta instalar el compilador nativo para publicar.
+- Los originales descargados no se versionan; `assets/planet-library/` contiene los mapas preparados necesarios para jugar y probar.
+- Las partidas se guardan en este navegador y este origen; no se transfieren automáticamente desde el archivo local u otra URL.
+
+## Abrir y jugar
+
+Descomprime el ZIP y abre **JUGAR.html** con un navegador moderno y WebGL. Es autocontenido: no hace falta Node ni conexión a un CDN. El guardado local puede variar según la política del navegador con archivos locales.
+
+## Química y habitabilidad · 0.9
+
+- **Crear cinturones:** abre Añadir materia. Selecciona una mezcla rocosa, metálica, carbonácea o rica en hielo; pulsa los elementos de la tabla periódica completa (118 elementos) y edita los porcentajes **en masa**. Deben sumar 100%; Normalizar redistribuye los pesos. Después pulsa Enjambre de asteroides. El mismo editor se aplica a polvo y cuerpos planetarios; las nubes de gas usan su mezcla H/He propia.
+- **Mezcla conservativa:** cada cuerpo lleva su inventario elemental. En una fusión se usa `(fracciónA × masaA + fracciónB × masaB) / masaTotal`, no una media simple. La fragmentación homogeneiza ambos restos y dispersa el 4% de esa mezcla. Polvo y gas transportan su composición a la acreción. Las lunas heredan la mezcla del anfitrión sin crear elementos. El reservorio perdido conserva masa global, pero no se sigue su inventario elemental acumulado.
+- **Aspecto:** la familia procedural y las paletas usan composición, masa y temperatura: metal, carbono, roca, hielo, agua potencial, magma o bandas gaseosas. Semillas estables; claves de caché sensibles al estado químico/térmico. La galería artística conserva sus familias explícitas; los mapas reales del Sistema Solar se conservan hasta que ese cuerpo recibe material o colisiona. Un impacto invalida también el clima de referencia.
+- **Habitabilidad:** el explorador ordena los planetas por un índice **0–100, no porcentaje de probabilidad ni detección de vida**. Pulsa uno para ver composición, temperatura, zona habitable y motivos. Combina masa, temperatura superficial estimada, inventario potencial de agua, presencia elemental CHNOPS y excentricidad. Usa distancia actual a la estrella principal; no integra irradiación de compañeras ni cambios climáticos retardados.
+- **Límites:** el inventario potencial de agua es un máximo estequiométrico de H/O, no una prueba de moléculas H₂O: los elementos pueden estar ligados a otros compuestos. El invernadero y la retención atmosférica son supuestos pedagógicos, no una atmósfera simulada. Sin presión, química molecular, escape de gases, radiación, actividad estelar, mareas, desintegración de isótopos ni ecosistemas. La composición global no determina la atmósfera. La evaluación se limita a superficies y no descarta océanos bajo hielo.
+- **Referencias solares:** albedo e incremento de temperatura de invernadero redondeados para Mercurio, Venus, Tierra y Marte; mezclas elementales globales orientativas, no datos observacionales de cada planeta. Partidas antiguas migran a mezclas predeterminadas; el guardado y el worker preservan los nuevos inventarios.
+- **Base científica del alcance:** [NASA · Zona habitable](https://science.nasa.gov/exoplanets/habitable-zone/). Se revisaron catálogos abiertos de elementos (p. ej. [periodic-table](https://github.com/andrejewski/periodic-table)); no se añade dependencia porque solo hacen falta nombres, símbolos y números atómicos. La lógica de mezcla y juego es específica de Biosfera y reutiliza su motor existente.
+
+## Física y evolución 0.8
+
+- **Masa gravitatoria actual, no inicial.** La masa de nacimiento solo gobierna la trayectoria evolutiva aproximada. El integrador, los elementos orbitales, períodos e intervalos de Hill usan la masa actual; las absorciones incorporan también la masa de planeta y lunas. El radio por sí solo no aumenta ni reduce la gravedad exterior a igual masa/distancia.
+- **Vientos lentos y eyección rápida distintos.** Masa, luminosidad y radio evolucionan suavemente durante la fase gigante; el remanente no mantiene la gravedad de su progenitor. En órbitas ligadas dominadas por una estrella, el operador secular adiabático conserva aproximadamente a × (Mestrella + Mcuerpo) y la excentricidad, sin reiniciar fases. Evita comprimir millones de años de viento en un único impulso del reloj orbital. La eyección rápida de una supernova sí puede liberar planetas; no se añade una patada artificial a sus velocidades.
+- **No fusiones remotas.** Los cuerpos ya resueltos con posición/velocidad no se fusionan por compartir un semieje próximo. Solo por contacto físico, salvo la demostración opcional Impactos ampliados. Las nubes siguen condensándose con tasas ilustrativas. El antiguo mecanismo de acreción estadística solo queda para cuerpos todavía no inicializados dinámicamente.
+- **Conservación.** Las fusiones y absorciones ponderan el momento por masa de planeta y sus lunas; los volúmenes de sólidos se suman. La materia absorbida se registra en la estrella, no como materia desaparecida. El balance contabiliza por separado materia añadida, materia dispersada, masa estelar expulsada y masa incorporada. La energía cinética no se conserva en choques perfectamente inelásticos. El reservorio dispersado no se integra como partículas; no es un sistema cerrado para energía/momento.
+- **Compañeras activas.** Las estrellas compañeras participan en la misma integración recíproca; se dibujan sus posiciones integradas, no círculos decorativos. Alfa Centauri parte de una configuración jerárquica esquemática (A/B local y Próxima lejana), no efemérides precisas. No se calcula su aportación térmica a planetas.
+- **Nuevo experimento:** Sistemas de ejemplo → Evolución y pérdida de masa. Una estrella solar entra en fase gigante con dos planetas exteriores; velocidad inicial 100 Ma/s. Ficha estelar muestra masa gravitatoria, masa expulsada y radio físico. Evolución pausa el reloj estelar y la condensación, no la gravedad.
+- **Partidas antiguas:** las órbitas guardadas con gravedad de progenitor se migran una sola vez al nuevo modelo; no se vuelve a aplicar el ajuste al pasar por el worker. No se puede reconstruir el detalle histórico de materia que versiones antiguas registraron como dispersada.
+- **Diagnóstico:** `window.biosfera.physicalDiagnostics()` devuelve energía de masas puntuales, momento lineal/angular y error de balance de masa. Comparar energía solamente sin cambios de masa, contactos ni adiciones. `tests/stellar-dynamics.test.js` comprueba fuerza de remanentes, invariancia con radio, pérdida lenta/rápida, conservación y binaria.
+- **Límites:** trayectorias estelares y tasas de viento pedagógicas, no modelos MESA; viento isotrópico, sin patadas del remanente ni supernova hidrodinámica. El operador secular solo se aplica a órbitas ligadas dominadas por una estrella; en encuentros múltiples la pérdida de masa y los dos relojes no constituyen una solución secular rigurosa. No mareas, relatividad ni lunas N-cuerpos individuales.
+- Base física: [NASA · masa y gravedad de agujeros negros](https://science.nasa.gov/universe/10-questions-you-might-have-about-black-holes/), [Veras et al. · evolución orbital ante pérdida de masa](https://arxiv.org/abs/1107.1239).
+
+## Generador procedural 0.7
+
+- **No selección de bitmaps para mundos ficticios.** `planet-genome.js` asigna parámetros completos a partir de una semilla de 32 bits persistente por cuerpo y sistema. Se conservan al guardar, cargar y cruzar el worker de física. Se migran también partidas antiguas de forma determinista. Solo los cuerpos marcados explícitamente como referencia conservan cartografía real.
+- **Núcleo C → WASM:** `native/planet-kernel.c`, compilado en `planet-kernel.wasm` (sin importaciones WASI ni funciones del anfitrión). Ruido de valor multiescala con domain-warp, placas esféricas Voronoi y convergencia aproximada, relieve ridged, relajación térmica, cráteres geodésicos con cuenca y borde, calibración del nivel del mar, temperatura por latitud/altura, humedad/biomas, hielos y lava, chorros zonales y vórtices gaseosos. Son procesos de síntesis artística inspirados en geología; no simulación científica completa ni prueba de vida biológica.
+- **Mapas independientes:** color hasta 4K, normales/relieve/rugosidad/emisión hasta 2K y nubes hasta 1K. Semillas completas: no se limitan a ocho variantes. En móvil se limita la resolución a 2K.
+- **Generación progresiva y cancelable:** 128 → 512 → 1K → 2K → 4K, solo la vista principal se refina por completo. Trabajo en un worker aparte, pausas cooperativas y cancelación al cambiar de cuerpo. Se libera la arena WASM al terminar el refinado de alta resolución. Texturas pequeñas en caché acotada; sin generación numérica síncrona en el hilo de renderizado.
+- **Geometría por cámara:** esferas compartidas de 16/48/96/192 segmentos según radio aparente, tanto al seguir como al hacer zoom manual. Solo dos cuerpos ocupan el nivel máximo simultáneamente; los otros cercanos siguen en 96 segmentos (error de silueta subpíxel). Los embriones y cuerpos de masa suficiente son redondos; los asteroides pequeños pueden ser irregulares. Se evita que la cámara entre en una esfera o que el plano cercano la corte.
+- **Prueba visual:** Sistemas de ejemplo → Galería procedural. Diecinueve familias forzadas para explorar el generador; cada una sigue teniendo semillas y parámetros distintos. Nueva superficie cambia la semilla sin tocar la masa, la trayectoria ni los satélites.
+- **Compilar el núcleo:** `npm run build:generator`. Usa Clang/wasm-ld para Linux x64 del paquete opcional `@lasm/emscripten-linux-x64`, extraído a `.toolchain/` y verificado por SHA-256. Se puede definir `WASM_CLANG` con la ruta absoluta de otro Clang con backend wasm32. El binario WASM ya está incluido: jugar o compilar la web no requiere reconstruirlo ni descargar el compilador en el navegador.
+- **Entrega:** el WASM se integra como recurso inline dentro del worker compilado. Funciona por portal y mediante JUGAR.html sin red. Los mapas reales que siguen utilizándose se mantienen locales; los antiguos paquetes de mundos ficticios quedan archivados como fuentes pero ya no seleccionan las superficies de ficción.
+- **Verificación:** `npm test`, `tests/browser-v07.mjs` (HTTP y file://), `tests/browser-performance.mjs`. La generación numérica se mide separada del coste de renderizado.
+
+## Escalas y biblioteca visual 0.6
+
+- La transformación de distancias ahora hace corresponder la superficie física estelar con su radio visible. Una órbita exterior no entra dentro de la malla ampliada de la estrella. El radio de colisión evoluciona con la fase estelar (incluidos remanentes, aproximados) y se comprueba la posición actual, no solo el semieje inicial.
+- Interpolación de dirección sobre la esfera con radio interpolado: no hay atajos rectos por el centro entre dos muestras orbitales. Las guías se recortan en 3D y se enmascaran sobre la silueta de la fotosfera para no dibujar líneas encima de la superficie. Los tránsitos de planetas por delante y las ocultaciones detrás se conservan: no son colisiones físicas.
+- Cuerpos, anillos y órbitas lunares limitan su tamaño visual al espacio disponible junto a la fotosfera. La física sigue usando radios físicos; el tamaño visible no cambia la gravedad.
+- Biblioteca local de **31 mapas base**: nueve superficies del Sistema Solar, dieciséis mundos ficticios, cinco capas de nubes y la fotosfera solar. Fuentes: Solar System Scope / INOVE (CC BY 4.0, datos NASA procesados) y los paquetes royalty-free de Textures for Planets. Créditos, modificaciones y enlaces en el juego y THIRD_PARTY_LICENSES.txt.
+- Tierra, Luna y Marte: color hasta 4096×2048. Resto de superficies: 2000×1000 o 2048×1024, sin agrandado artificial. Vista general en 512 px, móviles hasta 2K; normales terrestres de la fuente y mapas de material derivados. El relieve derivado del color es artístico, no topografía validada.
+- Mapas ficticios elegidos de forma estable por nombre, con familias rocosas, glaciales, volcánicas, biomas y gigantes distintos. Las apariencias de exoplanetas siguen siendo artísticas; no demuestran presencia de vida ni agua.
+- Imágenes comprimidas locales y cargadas bajo demanda, sin generación de grandes texturas en CPU durante el juego. La exportación JUGAR.html integra también las imágenes en su interior para seguir abriendo sin servidor. Ese archivo es más grande; el portal descarga solo los recursos que necesita.
+- Pipeline opcional de recursos (requiere Pillow): `python scripts/fetch-textures.py` y `python scripts/prepare-textures.py`. Originales en assets/textures y assets/source-packs; derivados y procedencia en assets/planet-library y assets/texture-manifest.json. No es necesario ejecutar este pipeline para jugar o compilar.
+
+## Rendimiento 0.5
+
+- Gravedad y acreción ejecutadas en un Web Worker dedicado, separado del worker de texturas y del hilo de renderizado. Sin SharedArrayBuffer ni requisitos de aislamiento entre orígenes.
+- Un único trabajo de física en vuelo, sin cola de recuperación. Los cambios de sistema, adiciones, satélites y pausas invalidan resultados anteriores mediante generaciones: no pueden sobrescribir una edición reciente. Guardar usa el último estado físico aceptado, no la interpolación visual.
+- Perfiles Física: **Equilibrada** (hasta 30 Hz, presupuesto cooperativo 8 ms), **Ahorro** (15 Hz, 4 ms; predeterminado móvil), **Máximo ritmo** (45 Hz, 12 ms). Son límites/objetivos, no garantías de tiempo real: se acaba el subpaso en curso antes de ceder. Con mucha carga se ralentiza el reloj simulado, nunca se agranda artificialmente el paso para alcanzar el tiempo perdido.
+- Fuerzas, estimación de paso y candidatos de contacto comparten un recorrido de pares. Se reutilizan las aceleraciones entre pasos Verlet y se evitan asignaciones en el bucle interno. Continúan calculándose fuerzas mutuas exactas entre todos los sólidos; no se ha sustituido por órbitas prefijadas ni por una aproximación de cuerpos lejanos.
+- Interpolación de posiciones y fase orbital solo para renderizar. Geometría sencilla a distancia y detallada al seguir un cuerpo. Se reutilizan las líneas de órbitas y se muestran hasta 48 trayectorias prioritarias, refrescadas como máximo cada 700 ms; todos los cuerpos conservan su gravedad y su ficha en la lista.
+- Medición reproducible de este entorno (`node scripts/benchmark-gravity.mjs`, 30 muestras tras calentamiento, 216 cuerpos, avance 1/30 año): mediana anterior **15,995 ms**, optimizada **4,373 ms**. Es una medición del núcleo, no una promesa de FPS ni una medición del ordenador del usuario. Resultados guardados en `tests/gravity-baseline.json` y `tests/gravity-optimized.json`.
+- `window.biosfera.performance()` ofrece métricas ligeras de cola, worker y coste del render para diagnóstico. No inicia cálculos ni modifica el universo.
+
+## Novedades 0.4
+
+- **Gravedad mutua real:** estrella y sólidos ejercen fuerzas newtonianas recíprocas. Integración Velocity-Verlet con paso limitado por escalas orbitales y encuentros próximos; posiciones y velocidades se guardan. La estrella también responde, aunque se renderiza el sistema en su marco. La gravedad depende de masa y separación, no de densidad a igual masa.
+- **Trayectorias variables:** líneas de órbitas osculantes calculadas desde posición y velocidad actuales; pueden cambiar o convertirse en trayectorias de escape. La ficha muestra velocidad, excentricidad y semieje actual. Las líneas no son predicciones N-cuerpos a largo plazo.
+- **Dos relojes:** el selector Órbitas controla años orbitales por segundo. El reloj muestra el tiempo realmente integrado; si se alcanza el presupuesto de pasos se ralentiza, no se salta tiempo. La barra Ma/s sigue controlando procesos evolutivos estadísticos, no millones de años de integración gravitatoria.
+- **Probar perturbaciones:** abre Encuentro gravitatorio y selecciona Viajero. Compara su excentricidad y trayectoria al pasar junto al gigante Atlas. El escenario es ficticio, preparado para demostrar la perturbación. También se puede añadir un Cuerpo planetario individual con hasta 300 M⊕. En observación sigue habiendo gravedad; Evolución activa/desactiva el reloj estelar y los procesos de materia.
+- **Contactos físicos por defecto:** radios físicos estimados para estrella y sólidos. Impactos ampliados activa contactos con mallas de tamaño exagerado solo como demostración. Desde 0.8 ningún sólido ya resuelto dinámicamente se fusiona por el mecanismo estadístico. La fusión dinámica combina masa, posición y velocidad; no se modela hidrodinámica de impactos.
+- **Texturas HD:** mapas esféricos deterministas generados con ruido simplex, color de hasta 4096×2048 al seguir un cuerpo (2048×1024 en móviles), relieve y rugosidad separados, cráteres con cuenca y borde, costas, hielo, lava emisiva y bandas turbulentas. Nubes independientes y anillos de alta frecuencia. También se texturizan cuerpos menores. Son superficies artísticas, no mapas reales del Sistema Solar.
+- **Carga progresiva:** vista general en 512 px; cálculo de alta resolución en Web Worker. Solo se conserva un conjunto de alta resolución, que se descarga al salir del seguimiento. No depende de imágenes remotas ni de servicios de IA. La cámara encuadra el hemisferio iluminado para inspeccionar el material.
+- **Límites:** lunas animadas con Kepler, masa incluida en el anfitrión; compañeras integradas con condiciones iniciales aproximadas. No se resuelven mareas, relatividad ni dinámica de gas. La evolución estelar y la acreción estadística permanecen aproximadas. El integrador no constituye una herramienta científica de efemérides.
+
+## Verificación
+
+```sh
+npm test
+CHROMIUM_PATH=/ruta/a/chrome node tests/browser-v04.mjs
+```
+
+Las pruebas cubren fuerzas recíprocas, conservación de energía en órbitas repetidas, desviación frente a un control sin gigante, impactos físicos y persistencia de estados dinámicos. Las pruebas de navegador comprueban texturas 4K, acercamientos, perturbación orbital en vivo y controles.
+
+## Correcciones 0.3
+
+- Añadir polvo, gas o asteroides activa automáticamente la evolución en los sistemas de ejemplo; ya no quedan congelados en observación.
+- Detección de contactos de sólidos en 3D, con barrido entre fotogramas para no saltarse impactos rápidos. Los cuerpos se fusionan, conservan masa y generan destello inmediato y bitácora. Solo los encuentros estadísticos muestran una aproximación dramatizada. Los contactos de juego usan radios visuales ampliados: no son colisiones a escala física real ni un integrador N-cuerpos. Un cruce en pantalla por perspectiva no implica un contacto.
+- Audio desbloqueado en la primera interacción, con un botón para silenciarlo y una prueba audible al volver a activarlo. Mezcla de impacto reforzada y diagnóstico del estado Web Audio.
+- Radios visibles de planetas adaptados al espacio libre entre órbitas; lunas dentro de una franja propia, ordenadas por su distancia física y con órbitas locales visibles. Las distancias físicas de las fichas no cambian.
+- Regresiones: `npm test` y `node tests/browser-v03.mjs`. La prueba de navegador mide una señal Web Audio no nula y reproduce Sistema Solar + añadir materia; un escenario guardado determinista verifica contactos sin depender del algoritmo estadístico.
+
+## Funciones 0.2
+
+- **Impactos visibles:** representaciones de dos cuerpos convergiendo, flash, escombros y onda de impacto. El destello se asocia a un encuentro estadístico, no a una colisión N-cuerpos detectada visualmente. Máximo de efectos simultáneos para evitar saturación. El contador incluye todos los impactos aunque no todos generen un efecto.
+- **Audio opcional:** pulsa «Activar sonido» para habilitar sonificación de impactos con Web Audio. Mismo botón para silenciar. Frecuencia y duración varían con la masa; mezcla limitada y sin descargas de audio. El espacio es vacío: esto es un recurso expresivo, no propagación acústica física. Requiere interacción para que el navegador permita audio.
+- **Explorador lateral:** cuerpos con nombres inventados persistentes, búsqueda, satélites anidados y fichas con masa, radio estimado, órbita, período, temperatura y número de lunas. El listado puede desplazarse. En presets se conservan los nombres reales.
+- **Planetas detallados:** superficies esféricas procedurales con océanos, continentes, nubes, cráteres, hielo o lava; gigantes con bandas y tormentas; Saturno con anillos. Son representaciones artísticas, no mapas ni inferencias sobre la superficie de exoplanetas. Iluminación día/noche desde la estrella.
+- **Seguimiento:** selecciona un cuerpo con un clic o desde la lista; pulsa «Acercar y seguir». La cámara se aproxima animadamente y acompaña al cuerpo, también a una luna. Puedes orbitar y ajustar zoom durante el seguimiento. «Salir del seguimiento» libera la cámara; «Centrar» vuelve al sistema. La animación respeta la preferencia del dispositivo de reducir movimiento.
+- **Atlas:** «Sistemas de ejemplo» permite cargar Sistema Solar, Alfa Centauri centrado en Próxima b, TRAPPIST-1 o un vivero ficticio de mundos. Los ejemplos reales arrancan en observación: se animan órbitas sin acreción. Añadir materia activa «Evolución» automáticamente; también puedes cambiarla manualmente. Cambiar de sistema sustituye el actual; puedes guardarlo antes.
+- **Satélites:** los impactos aptos pueden crear lunas con masa tomada del planeta. También puedes pulsar «Crear satélite» desde su ficha para preparar un escenario. Cada planeta admite hasta cuatro lunas, con semieje físico comprobado entre un límite de Roche aproximado y 0,35 radios de Hill. Si no cabe una órbita estable, se rechaza. Los satélites heredados de una fusión se transfieren y revalidan; los inestables se contabilizan como materia dispersada. No se crea masa adicional.
+- **Persistencia:** guardar/cargar incluye nombres, lunas, clase estelar y sistema. Se pueden cargar partidas 0.1; reciben nombres si no tenían. Una ranura manual por navegador; no se guarda audio ni cámara de seguimiento.
+
+## Controles
+
+Arrastrar: orbitar · rueda/pellizco: zoom · clic en cuerpo o lista: inspeccionar · espacio: pausa. En móvil, «Añadir materia» despliega las herramientas y el seguimiento oculta temporalmente el explorador para dejar ver el planeta.
+
+La formación dura 8 segundos y resume 3 Ma. Añade polvo, asteroides o gas ajustando la masa (M⊕) y distancia (UA). La velocidad controla la evolución en Ma/s; la animación orbital usa un reloj independiente para poder observarla. Durante el seguimiento reduce su ritmo automáticamente.
+
+## Alcance científico
+
+- Unidades internas: Ma, UA, masas solares para estrellas, terrestres para sólidos.
+- Órbitas de sólidos integradas por gravedad newtoniana de N cuerpos; lunas locales idealizadas con Kepler. No se resuelven mareas, hidrodinámica, química ni atmósferas. Compañeras con gravedad activa; no se añade su contribución a la temperatura.
+- La condensación y captura de gas usan tasas ilustrativas; la captura asume gas comóvil con el núcleo. Los sólidos dinámicos solo colisionan por contacto. Fusiones dinámicas conservan masa y momento lineal; impactos rápidos pueden dispersar masa hacia un reservorio explícito. Las lunas se incluyen en el balance de masa.
+- Polvo → poblaciones de planetesimales → embriones (≥0,005 M⊕) → protoplanetas (≥0,1 M⊕). Umbrales de interfaz, no definiciones astronómicas universales. Los planetas conocidos de los presets se etiquetan como planetas, incluido Mercurio. El gas se captura en núcleos ≥10 M⊕ o se dispersa.
+- Vida estelar aproximada: 10.000 Ma × M^-2,5. Evolución discreta a gigante roja y enana blanca (<8 M☉), estrella de neutrones o agujero negro. No modelos de evolución detallados ni supernova hidrodinámica. La integración usa la masa actual estelar, incluye viento isotrópico lento y eyección rápida aproximada; no patadas de supernova. Los datos personalizados de estrella de presets sustituyen la estimación de masa y luminosidad genérica.
+- Radios visibles ampliados; distancias orbitales comprimidas mediante una función monótona. Las fichas distinguen semieje inicial y semieje osculante actual; los períodos se basan en valores físicos, no en el tamaño visual. Separaciones y tamaño aparente de lunas también están ampliados; los períodos visuales se hacen legibles, no a escala temporal.
+- Zona habitable aproximada 0,95–1,67 × √L UA. Temperatura de equilibrio 278 × L^0,25 / √a K (albedo cercano a 0,3, sin atmósfera). No habitabilidad confirmada ni vida biológica.
+- **Ejemplos reales:** semiejes y masas medios redondeados, fases aleatorias, no efemérides actuales. Incluyen una selección de lunas del Sistema Solar, no un catálogo completo. El escenario de Alfa Centauri se centra en Próxima b; A/B se indican como lejanas en posiciones esquemáticas, fuera de escala, con gravedad recíproca activa pero sin pretender reproducir la dinámica observada del sistema triple. No se añaden lunas hipotéticas a los exoplanetas de los presets.
+- Máximo orientativo de 220 representantes sólidos y una compañera añadida manualmente. El preset Alfa Centauri contiene dos compañeras predefinidas.
+
+## Desarrollo
+
+```sh
+npm install --include=dev
+npm run dev -- --port 5173
+npm test
+npm run standalone
+```
+
+`npm run build` genera `dist/` para un servidor HTTP. `npm run standalone` genera también `JUGAR.html`.
+
+Pruebas de navegador:
+
+```sh
+npx playwright install chromium
+node tests/browser-v02.mjs
+```
+
+Opcionalmente usa `CHROMIUM_PATH` para un Chromium ya instalado. `BIOSFERA_URL` permite probar otro servidor o un archivo local. Las capturas se escriben en `tests/`. Las pruebas del modelo incluyen conservación de masa, migración de partidas antiguas, transferencia/estabilidad de lunas y presets.
+
+## Referencias
+
+- [NASA · formación planetaria](https://science.nasa.gov/astrobiology/learning-resources/alp/how-did-our-solar-system-form/)
+- [NASA · estrellas](https://science.nasa.gov/exoplanets/stars/)
+- [NASA · comparación de planetas del Sistema Solar](https://solarsystem.nasa.gov/planet-compare/)
+- [NASA · Próxima Centauri b](https://science.nasa.gov/exoplanet-catalog/proxima-centauri-b/)
+- [NASA Exoplanet Archive · TRAPPIST-1](https://exoplanetarchive.ipac.caltech.edu/overview/TRAPPIST-1)
+- [Agol et al. 2021 · parámetros TRAPPIST-1](https://iopscience.iop.org/article/10.3847/PSJ/abd022/meta)
+- [Three.js](https://threejs.org/) · licencia incluida en THIRD_PARTY_LICENSES.txt.
+
+## Portal y proxy HTTP
+
+El portal sirve la compilación (`dist/`) con `npm run preview -- --port 5173 --strictPort`, no el servidor de desarrollo. En la ruta del portal se observó un módulo sin la exportación esperada y fallos del WebSocket HMR; la causa concreta de la transformación en el proxy no se ha verificado. La prueba `tests/portal-build.mjs` simula además un proxy que elimina los parámetros de consulta. En producción, el worker ya está empaquetado dentro del JS y el CSS se entrega como recurso independiente: no hay parámetros especiales ni cliente HMR. Después de un cambio, ejecutar `npm run standalone` y recargar el portal. El servidor de preview sigue leyendo los nuevos archivos de dist sin cambiar de ruta o puerto.

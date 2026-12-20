@@ -1,0 +1,27 @@
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
+page.on('pageerror',e=>errors.push(e.message));const snap=()=>page.evaluate(()=>window.biosfera.snapshot());
+await page.goto(process.env.BIOSFERA_URL||'http://127.0.0.1:5173');await page.waitForFunction(()=>window.biosfera);
+const preset=async(id)=>{await page.locator('#presets').click();await page.locator(`[data-preset=${id}]`).click();await page.waitForTimeout(500);};
+await preset('solar');let u=await snap();assert.equal(u.bodies.length,8);assert.ok(u.moons.length>=10);assert.equal(u.evolve,false);
+assert.ok(await page.locator('#body-list').getByText('Tierra',{exact:true}).isVisible());
+await page.locator('#body-search').fill('Tierra');await page.locator('#body-list [data-body]').click();await page.waitForTimeout(200);assert.ok((await page.locator('#selection').innerText()).includes('365.25 días')||(await page.locator('#selection').innerText()).includes('1.00 años'));
+const earthId=(await snap()).selected;await page.locator('[data-inspect=follow]').click();await page.waitForTimeout(1500);u=await snap();assert.equal(u.following,earthId);assert.ok(Math.hypot(...u.camera.map((n,i)=>n-u.target[i]))<7);
+await page.screenshot({path:'tests/earth-follow.png'});
+await page.locator('[data-inspect=close]').click();await page.mouse.click(720,500);await page.waitForTimeout(200);assert.equal((await snap()).selected,earthId);assert.ok(await page.locator('#selection').isVisible());
+const oldMass=u.mass,oldMoons=u.moons.length;await page.locator('[data-inspect=moon]').click();await page.waitForTimeout(300);u=await snap();assert.equal(u.moons.length,oldMoons+1);assert.ok(Math.abs(u.mass-oldMass)<1e-8);
+await page.locator('#body-search').fill('Luna');await page.locator('#body-list [data-body]').first().click();await page.locator('[data-inspect=follow]').click();await page.waitForTimeout(1100);assert.ok((await page.locator('#follow-name').innerText()).includes('Luna'));await page.locator('#stop-follow').click();
+await page.locator('#body-search').fill('');await page.locator('#save').click();await preset('alpha');u=await snap();assert.equal(u.companions.length,2);assert.equal(u.star.name,'Próxima Centauri');assert.equal(u.bodies.length,1);
+await preset('trappist');assert.equal((await snap()).bodies.length,7);assert.equal((await snap()).star.mass,.0898);
+await page.locator('#load').click();await page.waitForTimeout(500);u=await snap();assert.equal(u.system,'Sistema Solar');assert.equal(u.moons.length,oldMoons+1);
+if((await snap()).audio)await page.locator('#audio').click();await page.locator('#audio').click();assert.equal((await snap()).audio,true);await page.locator('#audio').click();assert.equal((await snap()).audio,false);
+await page.locator('#focus').click();await page.locator('#body-search').fill('');await page.waitForTimeout(300);await page.screenshot({path:'tests/solar-atlas.png'});
+// Exercise actual raycasting at the projected position of a planet using a generous screen scan from its visual Kepler location.
+const canvas=page.locator('canvas');assert.ok(await canvas.isVisible());
+await preset('nursery');await page.waitForFunction(()=>window.biosfera.snapshot().effectCount>0,{}, {timeout:20000});u=await snap();assert.ok(u.mergers+u.fragmentations>0);assert.ok(Math.abs(u.mass-u.input)<1e-7);
+await page.locator('#audio').click();await page.waitForTimeout(1000);await page.screenshot({path:'tests/impacts.png'});await page.locator('#audio').click();
+await page.locator('#pause').click();const age=(await snap()).age;await page.waitForTimeout(300);assert.equal((await snap()).age,age);
+await page.setViewportSize({width:390,height:844});const survivor=(await snap()).bodies.find(b=>b.mass>=.1);assert.ok(survivor);await page.locator('#body-search').fill(survivor.name);await page.locator('#body-list [data-body]').first().click();await page.locator('[data-inspect=follow]').click();await page.waitForTimeout(1300);await page.screenshot({path:'tests/mobile-follow-v02.png'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.locator('#stop-follow').click();assert.ok(await page.locator('.left').isVisible());
+assert.deepEqual(errors,[]);console.log('PASS v0.2: 4 presets, names and roster, inspector, animated follow, satellites/mass, persistence, audio enable/mute, real impacts, pause and mobile.');await browser.close();

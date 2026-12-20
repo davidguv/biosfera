@@ -1,0 +1,20 @@
+[
+  {
+    "bodies": 8,
+    "medianMs": 0.038,
+    "p95Ms": 0.153,
+    "steps": 6
+  },
+  {
+    "bodies": 64,
+    "medianMs": 0.375,
+    "p95Ms": 0.428,
+    "steps": 6
+  },
+  {
+    "bodies": 216,
+    "medianMs": 4.373,
+    "p95Ms": 12.225,
+    "steps": 6
+  }
+]

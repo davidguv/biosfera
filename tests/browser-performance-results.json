@@ -1,0 +1,12 @@
+{
+  "bodies": 216,
+  "physicsBackend": "worker",
+  "completedJobs": 29,
+  "renderFrames": 29,
+  "observedMaxQueue": 1,
+  "medianMainFrameMs": 1.2999999998137355,
+  "p95MainFrameMs": 8.299999999813735,
+  "meanWorkerComputeMs": 6.066666666651145,
+  "inputMs": 243.99935399999958,
+  "pauseInputMs": 494.45444599999973
+}
