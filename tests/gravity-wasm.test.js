@@ -1,3 +1,4 @@
+import {PHYSICAL_BODY_LIMIT} from '../orbital-math.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,9 +8,9 @@ import {advanceGravity,ensureMotion,accelerations} from '../gravity.js';
 import {runPhysicsTick} from '../physics-tick.js';
 const bytes=readFileSync(new URL('../gravity-kernel.wasm',import.meta.url));
 const close=(a,b,tol=3e-11)=>assert.ok(Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b)),`${a} != ${b}`);
-const compare=(a,b)=>{close(a.orbitYears,b.orbitYears);assert.equal(a.lastPhysicsSteps,b.lastPhysicsSteps);assert.equal(a.bodies.length,b.bodies.length);for(const [p,q]of [[a.starMotion,b.starMotion],...a.companions.map((p,i)=>[p.motion,b.companions[i].motion]),...a.bodies.map((p,i)=>[p.motion,b.bodies[i].motion])])for(const key of ['x','y','z','vx','vy','vz'])close(p[key],q[key]);};
+const compare=(a,b)=>{close(a.orbitYears,b.orbitYears);assert.equal(a.lastPhysicsSteps,b.lastPhysicsSteps);assert.equal(a.bodies.length,b.bodies.length);assert.equal(a.moons.length,b.moons.length);for(const [p,q]of [[a.starMotion,b.starMotion],...a.companions.map((p,i)=>[p.motion,b.companions[i].motion]),...a.bodies.map((p,i)=>[p.motion,b.bodies[i].motion]),...a.moons.map((p,i)=>[p.motion,b.moons[i].motion])])for(const key of ['x','y','z','vx','vy','vz'])close(p[key],q[key]);};
 test('gravity WASM has no imports, bounded memory and explicit capacity checks',async()=>{
- const k=await createGravityKernel(bytes);assert.deepEqual(k.imports,[]);assert.equal(k.precision,'float64');assert.equal(k.bytes,8*1024*1024);assert.equal(k.capacity,1024);
+ const k=await createGravityKernel(bytes);assert.deepEqual(k.imports,[]);assert.equal(k.precision,'float64');assert.equal(k.bytes,8*1024*1024);assert.equal(k.capacity,PHYSICAL_BODY_LIMIT);
  assert.throws(()=>k.load(Array(1025).fill(null)),RangeError);assert.throws(()=>k.load([{s:{x:NaN},m:1,r:1}]),/no finito/);
  await assert.rejects(createGravityKernel(new Uint8Array([0,1,2,3])));
 });
@@ -20,7 +21,7 @@ test('WASM pair accelerations agree with the JavaScript reference and are recipr
 });
 test('every preset keeps the reference trajectories, timesteps, mass and clock',async()=>{
  const k=await createGravityKernel(bytes);
- for(const name of ['solar','trappist','alpha','encounter','massloss','gallery','nursery']){
+ for(const name of ['solar','trappist','alpha','encounter','massloss','gallery','nursery','slingshot','moonflyby','collision']){
   const a=createPreset(name);ensureMotion(a);const b=Universe.restore(structuredClone(a.toJSON()));
   for(let i=0;i<24;i++){advanceGravity(a,.003,30,{kernel:null});advanceGravity(b,.003,30,{kernel:k});compare(a,b);close(a.totalMass(),b.totalMass());}
   assert.equal(b.lastGravityBackend,'wasm');assert.equal(a.lastGravityBackend,'javascript-reference');

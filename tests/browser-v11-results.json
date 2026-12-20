@@ -1,0 +1,18 @@
+{
+  "slingshot": {
+    "boundInitially": true,
+    "boundFinally": false,
+    "physicalClock": 0.004099999999999999
+  },
+  "satellite": "released with mass/state preserved",
+  "collision": "physical merger and visible effect",
+  "auto": {
+    "continuousSamples": 100,
+    "clockUnchanged": true,
+    "dialogPause": true,
+    "escape": true,
+    "manualGesture": true,
+    "mobile": true
+  },
+  "standalone": true
+}

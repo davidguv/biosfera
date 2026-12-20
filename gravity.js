@@ -1,6 +1,7 @@
 // AU, Julian years and solar masses. Velocity-Verlet, reciprocal pair forces.
 import {absorbBodyIntoStar} from './stellar-dynamics.js';
-import {groupMassEarth} from './orbital-math.js';
+import {groupMassEarth,dynamicMassEarth,keplerState} from './orbital-math.js';
+import {initializeSatellites,updateSatelliteBindings,materializeMoon} from './satellite-dynamics.js';
 import {EARTHS_PER_SUN,starBase,stellarState,stellarMass,TYPES,radiusEarth,stellarRadiusAU,absorbBodiesInStar} from './simulation.js';
 export const G=4*Math.PI*Math.PI;
 const EARTH_AU=4.26352e-5;
@@ -9,15 +10,7 @@ let defaultKernel=null;
 // reference for tests/benchmarks, not an automatic runtime fallback.
 export function setDefaultGravityKernel(kernel){defaultKernel=kernel;}
 
-export function keplerState(b,years,mass){
- const e=b.e||0,M=(b.phase||0)+Math.sqrt(G*mass/b.a**3)*years;let E=M%(2*Math.PI);
- for(let k=0;k<8;k++)E-=(E-e*Math.sin(E)-M%(2*Math.PI))/(1-e*Math.cos(E));
- const n=Math.sqrt(G*mass/b.a**3),d=1-e*Math.cos(E),w=b.node||0,i=b.inc||0;
- const rotate=(x,z)=>{const a=x*Math.cos(w)-z*Math.sin(w),c=x*Math.sin(w)+z*Math.cos(w);return [a,c*Math.sin(i),c*Math.cos(i)];};
- const p=rotate(b.a*(Math.cos(E)-e),b.a*Math.sqrt(1-e*e)*Math.sin(E));
- const v=rotate(-b.a*n*Math.sin(E)/d,b.a*n*Math.sqrt(1-e*e)*Math.cos(E)/d);
- return {x:p[0],y:p[1],z:p[2],vx:v[0],vy:v[1],vz:v[2]};
-}
+export {keplerState} from './orbital-math.js';
 export function ensureMotion(u,years=0){
  u.starMotion??={x:0,y:0,z:0,vx:0,vy:0,vz:0};
  // Hierarchical initial states are only a starting approximation; subsequent
@@ -29,11 +22,11 @@ export function ensureMotion(u,years=0){
   else for(const k of ['x','y','z','vx','vy','vz'])s[k]+=origin[k];c.motion=s;
  }
  for(const b of u.bodies)if(!b.motion){const s=keplerState(b,years,stellarMass(u.star,u.age)+groupMassEarth(u,b)/EARTHS_PER_SUN);for(const k of ['x','y','z','vx','vy','vz'])s[k]+=u.starMotion[k];b.motion=s;}
+ initializeSatellites(u);
 }
 function entries(u){
- const moonMass=new Map();for(const m of u.moons)moonMass.set(m.parentId,(moonMass.get(m.parentId)||0)+m.mass);
  const mass=stellarMass(u.star,u.age);
- return [{id:0,star:u.star,s:u.starMotion,m:mass,r:stellarRadiusAU(u.star,u.age)},...u.companions.map(c=>({id:c.id,star:c,s:c.motion,m:stellarMass(c,u.age),r:stellarRadiusAU(c,u.age)})),...u.bodies.map(b=>({id:b.id,b,s:b.motion,m:(b.mass+(moonMass.get(b.id)||0))/EARTHS_PER_SUN,r:radiusEarth(b)*EARTH_AU}))];
+ return [{id:0,star:u.star,s:u.starMotion,m:mass,r:stellarRadiusAU(u.star,u.age)},...u.companions.map(c=>({id:c.id,star:c,s:c.motion,m:stellarMass(c,u.age),r:stellarRadiusAU(c,u.age)})),...u.bodies.map(b=>({id:b.id,b,s:b.motion,m:dynamicMassEarth(u,b)/EARTHS_PER_SUN,r:radiusEarth(b)*EARTH_AU})),...u.moons.filter(m=>m.motion).map(b=>({id:b.id,b,moon:true,s:b.motion,m:b.mass/EARTHS_PER_SUN,r:radiusEarth(b)*EARTH_AU}))];
 }
 // One traversal supplies pair forces, encounter timestep and collision candidates.
 // Typed arrays and reused endpoint accelerations avoid three redundant O(N²) scans.
@@ -57,7 +50,7 @@ function resolveContacts(u,items,pairs){
  for(const [i,j]of pairs){const p=items[i],q=items[j];if(used.has(p.id)||used.has(q.id))continue;
   if(p.star&&q.star){const survivor=p.id===0?p:q.id===0?q:p,other=survivor===p?q:p,keys=['x','y','z','vx','vy','vz'],a=stellarState(survivor.star,u.age),b=stellarState(other.star,u.age),mass=a.evolutionMass+b.evolutionMass,history=(survivor.star.windHistorySun||0)+(other.star.windHistorySun||0)+a.ejectedMass+b.ejectedMass,accreted=(survivor.star.accretedEarth||0)+(other.star.accretedEarth||0);for(const k of keys)survivor.s[k]=(p.s[k]*p.m+q.s[k]*q.m)/(p.m+q.m);const type=TYPES.reduce((best,t,i)=>Math.abs(t.mass-mass)<Math.abs(TYPES[best].mass-mass)?i:best,0);Object.assign(survivor.star,{type,mass,born:u.age,accretedEarth:accreted,windHistorySun:history});delete survivor.star.lum;delete survivor.star.temp;u.companions=u.companions.filter(c=>c.id!==other.id);u.log('Fusión estelar idealizada: masa y momento conservados.','star');used.add(p.id);used.add(q.id);u.dynamicsRevision=(u.dynamicsRevision||0)+1;}
   else if(p.star||q.star){const star=p.star?p:q,body=p.b?p:q;absorbBodyIntoStar(u,body.b,{id:star.id,star:star.star,motion:star.s});used.add(body.id);}
-  else{const contact=[(p.s.x+q.s.x)/2-u.starMotion.x,(p.s.y+q.s.y)/2-u.starMotion.y,(p.s.z+q.s.z)/2-u.starMotion.z];u.collide(p.b,q.b);u.impacts.at(-1).physicalContact=contact;u.contacts=(u.contacts||0)+1;used.add(p.id);used.add(q.id);}
+  else{if(p.moon)materializeMoon(u,p.b);if(q.moon)materializeMoon(u,q.b);const contact=[(p.s.x+q.s.x)/2-u.starMotion.x,(p.s.y+q.s.y)/2-u.starMotion.y,(p.s.z+q.s.z)/2-u.starMotion.z];u.collide(p.b,q.b);u.impacts.at(-1).physicalContact=contact;u.contacts=(u.contacts||0)+1;used.add(p.id);used.add(q.id);}
   changed=true;
  }
  return changed;
@@ -77,7 +70,7 @@ export function advanceGravity(u,years,maxSteps=180,{budgetMs=Infinity,kernel=de
   const swap=acceleration;acceleration=nextAcceleration;nextAcceleration=swap;
   advanced+=h;steps++;if(performance.now()-start>=budgetMs)break;
  }
- u.orbitYears=(u.orbitYears||0)+advanced;u.lastPhysicsMs=performance.now()-start;u.lastPhysicsSteps=steps;u.lastGravityBackend='javascript-reference';return advanced;
+ u.orbitYears=(u.orbitYears||0)+advanced;u.lastPhysicsMs=performance.now()-start;u.lastPhysicsSteps=steps;u.lastGravityBackend='javascript-reference';updateSatelliteBindings(u);return advanced;
 }
 function advanceWasmGravity(u,years,maxSteps,budgetMs,kernel){
  if(!Number.isFinite(years)||years<=0)return 0;
@@ -92,16 +85,18 @@ function advanceWasmGravity(u,years,maxSteps,budgetMs,kernel){
   kernel.kick(items.length,h);advanced+=h;steps++;
   if(performance.now()-start>=budgetMs)break;
  }
- kernel.store(items);u.orbitYears=(u.orbitYears||0)+advanced;u.lastPhysicsMs=performance.now()-start;u.lastPhysicsSteps=steps;u.lastGravityBackend='wasm';return advanced;
+ kernel.store(items);u.orbitYears=(u.orbitYears||0)+advanced;u.lastPhysicsMs=performance.now()-start;u.lastPhysicsSteps=steps;u.lastGravityBackend='wasm';updateSatelliteBindings(u);return advanced;
 }
-export function orbitalElements(body,u){
- const s=body.motion,o=u.starMotion;if(!s||!o)return null;
- const r=[s.x-o.x,s.y-o.y,s.z-o.z],v=[s.vx-o.vx,s.vy-o.vy,s.vz-o.vz],R=Math.hypot(...r),mu=G*(stellarMass(u.star,u.age)+groupMassEarth(u,body)/EARTHS_PER_SUN);
+export function orbitalElements(body,u,parent=null){
+ const s=body.motion,o=parent?.motion||u.starMotion;if(!s||!o)return null;
+ const r=[s.x-o.x,s.y-o.y,s.z-o.z],v=[s.vx-o.vx,s.vy-o.vy,s.vz-o.vz],R=Math.hypot(...r),mu=G*(parent?(parent.mass+body.mass)/EARTHS_PER_SUN:stellarMass(u.star,u.age)+dynamicMassEarth(u,body)/EARTHS_PER_SUN);
  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],h=cross(r,v),H=Math.hypot(...h),vxh=cross(v,h),ev=vxh.map((x,i)=>x/mu-r[i]/R),e=Math.hypot(...ev),energy=v.reduce((s,x)=>s+x*x,0)/2-mu/R;
  const p=e>1e-6?ev.map(x=>x/e):r.map(x=>x/R),normal=H>1e-14?h.map(x=>x/H):[0,1,0],q=cross(normal,p);
  return {a:-mu/(2*energy),e,energy,p,q,l:H*H/mu,r:R,speed:Math.hypot(...v),bound:energy<0};
 }
 export function orbitPoints(body,u,count=96){
- const el=orbitalElements(body,u);if(!el||!el.bound||el.e>.98)return [];
+ const el=orbitalElements(body,u);if(!el)return [];
+ if(el.l<1e-14){const s=body.motion,o=u.starMotion,d=[s.x-o.x,s.y-o.y,s.z-o.z],R=Math.hypot(...d);if(R<1e-12)return [];return Array.from({length:count+1},(_,i)=>d.map(v=>v*(.1+2.4*i/count)));}
+ if(!el.bound||el.e>.98){const maxR=Math.max(el.r*2.5,el.l,1e-8),limit=Math.acos(Math.max(-1,Math.min(1,(el.l/maxR-1)/Math.max(el.e,1e-12)))),points=[];for(let i=0;i<=count;i++){const t=-limit+i/count*2*limit,r=Math.min(maxR,el.l/Math.max(1e-14,1+el.e*Math.cos(t)));points.push(el.p.map((p,j)=>r*(p*Math.cos(t)+el.q[j]*Math.sin(t))));}return points;}
  const pts=[];for(let i=0;i<=count;i++){const t=i/count*Math.PI*2,r=el.l/(1+el.e*Math.cos(t));pts.push(el.p.map((p,j)=>r*(p*Math.cos(t)+el.q[j]*Math.sin(t))));}return pts;
 }

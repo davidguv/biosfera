@@ -35,3 +35,9 @@ test('WASM initialization failure is explicit and never silently starts JavaScri
  const job=h.messages[0];h.reply({id:job.id,generation:job.generation,error:'WASM unavailable'});assert.equal(h.client.diagnostics().backend,'unavailable');assert.equal(h.client.diagnostics().queued,0);assert.equal(h.received.length,0);
  h.time(80);assert.equal(h.client.tick(u,{now:80,active:true,orbitRate:1,evolutionRate:0}),false);assert.equal(h.messages.length,1);
 });
+test('lunar interpolation follows the resolved host and never shortcuts through its centre',()=>{
+ let now=0;const c=new AsyncPhysics({createWorker:()=>({}),onUpdate:()=>{},clock:()=>now});
+ const u={starMotion:{x:0,y:0,z:0},orbitYears:0,bodies:[{id:1,motion:{x:10,y:0,z:0}}],moons:[{id:2,parentId:1,motion:{x:10.01,y:0,z:0}}]};c.capture(u,0);
+ const v=structuredClone(u);v.bodies[0].motion.x=11;v.moons[0].motion.x=10.99;c.capture(v,40);
+ for(now=40;now<=80;now+=2){const m=c.position(v.moons[0],v,now),p=c.position(v.bodies[0],v,now);assert.ok(Math.abs(Math.hypot(m.x-p.x,m.y-p.y,m.z-p.z)-.01)<1e-9);}
+});

@@ -1,4 +1,4 @@
-# Biosfera · Alpha 0.10
+# Biosfera · Alpha 0.11
 
 Laboratorio astronómico 3D para navegador en español. Three.js + Vite; sin cuentas, pagos ni recursos gráficos remotos.
 
@@ -23,6 +23,39 @@ Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias c
 
 Descomprime el ZIP y abre **JUGAR.html** con un navegador moderno y WebGL. Es autocontenido: no hace falta Node ni conexión a un CDN. El guardado local puede variar según la política del navegador con archivos locales.
 
+## Encuentros físicos y cámara Auto · 0.11
+
+**Los planetas ya sentían fuerzas recíprocas; la limitación anterior eran los satélites prefijados.** Ahora estrellas, planetas y lunas entran juntos en el integrador WASM de doble precisión. No se añade una atracción visual ni un impulso al detectar proximidad.
+
+- Cada luna conserva posición y velocidad reales. Solo se usa Kepler para inicializarla. La inicialización reparte el grupo sobre su baricentro, conservando posición y momento; cada masa cuenta una vez.
+- Las fuerzas cambian excentricidad, plano, semieje y energía orbital. Un encuentro puede desviar un planeta, expulsarlo o acabar en contacto físico y fusión. Las trayectorias osculantes y las fichas muestran el estado actual. Los escapes se indican en la lista y con una guía abierta de color ámbar; es la cónica instantánea, no una predicción N-cuerpos del futuro.
+- Un satélite liberado se convierte en cuerpo independiente, con el mismo identificador, nombre, masa, composición, posición y velocidad. No se manda al reservorio perdido. Una captura se clasifica por energía relativa negativa y distancia dentro de media región de Hill; no garantiza estabilidad permanente.
+- Un planeta absorbido por una estrella no arrastra automáticamente lunas que estén fuera de la fotosfera. Las fusiones tampoco desplazan de golpe las lunas resueltas: vuelven a clasificarse según su estado físico.
+- Guardados anteriores se migran una sola vez (modelo físico 11). La interpolación lunar se hace alrededor del anfitrión, no atravesando el planeta. Los relojes físico y evolutivo siguen separados; las lunas rápidas pueden limitar el tiempo físico avanzado bajo el mismo presupuesto de CPU.
+
+### Tres experimentos comprobados
+
+En **Sistemas de ejemplo**:
+
+1. **Catapulta gravitatoria**: un mundo inicialmente ligado gana energía en un encuentro con un gigante y pasa a trayectoria de escape.
+2. **Satélite perturbado**: el paso de un gigante separa una luna de su planeta; continúa como cuerpo independiente.
+3. **Encuentro e impacto**: una aproximación menor produce contacto físico y fusión, sin activar Impactos ampliados.
+
+Usan las mismas ecuaciones y reglas del juego; solo se eligen condiciones iniciales. Se encuadran de cerca, con zoom suave de seguimiento, radios físicos en la vista local y 0,002 años/s para observar el encuentro. Así no se confunde el radio visual gigante de la vista general con un contacto físico. No son efemérides ni una simulación de sistemas reales.
+
+### Auto cinematográfico
+
+Pulsa **▶ Auto**, junto a Centrar. Recorre los planetas y alterna panorámicas, con traslaciones suaves, deriva de encuadre y un corredor de transición elevado. La cámara sigue posiciones actuales y no cambia masas, fuerzas ni el reloj solicitado.
+
+- Arrastrar, rueda, Esc, Salir o seleccionar manualmente un cuerpo cancela Auto sin reiniciar la vista.
+- Se suspende al abrir un diálogo u ocultar la pestaña. Puede seguir recorriendo un sistema con la física en pausa.
+- Movimiento reducido: activación siempre explícita, recorrido más lento. Móvil: botón accesible en la barra horizontal de herramientas.
+- Módulo de cámara independiente, sin Three.js ni dependencias físicas; pruebas de continuidad, cuerpos ausentes, pausas, vueltas completas y distancia a la estrella.
+
+**Verificación 0.11:** 88 pruebas pasan tanto con el backend WASM como con la referencia JS. Incluyen expulsión de planeta ligado, liberación de satélite, fusión física, conservación de masa/momento, estabilidad de luna aislada, persistencia, interpolación y continuidad/seguimiento de cámara. `tests/browser-v11.mjs` comprueba los tres experimentos, Auto, pausa en diálogos, control manual, móvil y `file://`; resultado en `tests/browser-v11-results.json`. También se mantienen las pruebas de química, producción sin HMR y carga de 216 cuerpos.
+
+**Límites:** Hill y energía de dos cuerpos son clasificadores locales dentro de un sistema de muchos cuerpos, no una prueba de captura permanente. No mareas, resonancias tratadas de forma especial, hidrodinámica ni relatividad. Colisiones perfectamente inelásticas; energía cinética no conservada en fusiones, masa y momento sí. Las órbitas lunares muy rápidas ralentizan el reloj efectivo antes que saltarse precisión. La separación visual de lunas sigue ampliada para que puedan verse.
+
 ## WASM por defecto · 0.10
 
 Política del proyecto: el cálculo numérico costoso utiliza **WebAssembly dentro de workers**. La interfaz sigue en JavaScript y el dibujo en WebGL/Three.js; convertir el DOM o trasladar comandos gráficos a WASM no reduce por sí mismo el coste de GPU.
@@ -31,7 +64,7 @@ Política del proyecto: el cálculo numérico costoso utiliza **WebAssembly dent
 - Empaquetado una vez por lote; posiciones, velocidades y aceleraciones permanecen en memoria lineal durante los subpasos. Solo se sincronizan con JavaScript al resolver un contacto o terminar el lote. Fusiones, química y evolución conservan sus reglas existentes en JS.
 - Instancia independiente dentro del worker, sin SharedArrayBuffer, hilos WASM ni cabeceras COOP/COEP. Los binarios van embebidos en el bundle: compatible con GitHub Pages y `JUGAR.html`.
 - Backend de ejecución: `wasm-worker`, sin fallback automático a física JavaScript. Un fallo de compilación/inicio deja un aviso visible. El JS se conserva como referencia explícita para pruebas y comparaciones.
-- Núcleo de física: 1.787 bytes, arena fija de 8 MiB, capacidad de 1.024 entradas (estrellas incluidas), por encima del límite de cuerpos de la interfaz. Generación de superficies ya usaba su propio núcleo WASM, progresivo y cancelable; conserva sus límites de resolución y liberación del worker tras mapas grandes.
+- Núcleo de física: 1.787 bytes, arena fija de 8 MiB, capacidad de 1.024 entradas (estrellas y lunas incluidas); las adiciones de la interfaz respetan ese límite. Generación de superficies ya usaba su propio núcleo WASM, progresivo y cancelable; conserva sus límites de resolución y liberación del worker tras mapas grandes.
 - `window.biosfera.performance()` expone backend, memoria del núcleo, tiempos de restauración/gravedad/evolución, contadores gráficos y cola. Estos contadores no son una medida de tiempo GPU.
 - `npm test` precarga el núcleo real para **toda** la batería. `npm run test:reference` comprueba la referencia JS. Las pruebas diferenciales verifican todos los presets, contactos, absorción, precisión y presupuestos; también se comprueban conservación, pérdidas de masa estelar, guardados y química.
 - Recompilar física: `npm run build:physics`; superficies: `npm run build:generator`. Requiere Node 24 y el compilador opcional existente, o `WASM_CLANG` apuntando a Clang compatible. Ambos `.wasm` están versionados: los despliegues no necesitan recompilar C.
@@ -48,7 +81,7 @@ Política del proyecto: el cálculo numérico costoso utiliza **WebAssembly dent
 
 Son tiempos de **CPU del núcleo**, no FPS ni una promesa para cualquier dispositivo. El perfil Node previo concentra 182 muestras en `forcePass`, frente a 6 en `advanceGravity`: se migra el cálculo dominante, no indiscriminadamente toda la aplicación. La medición actual del generador ya WASM da 1.274 ms de CPU y 27.262.976 bytes de salida para un mapa 2048 px (`tests/generator-benchmark.json`), un trabajo puntual y progresivo frente a la gravedad recurrente. La generación de mapas de alta resolución y sus texturas siguen siendo costosas en CPU/memoria; WASM no elimina el coste de subirlas a la GPU. Los relojes físico/evolutivo, la calidad de mapas y la frecuencia de dibujo siguen separados. En saturación, el mismo presupuesto de CPU puede producir más tiempo físico avanzado: no se confunde una reducción de tiempo por subpaso con menor consumo total garantizado.
 
-Prueba Chromium local con WebGL por software y 216 cuerpos (`tests/browser-wasm-performance-results.json`): backend WASM, arena 8 MiB, cola máxima observada 0 (límite 1), frame principal mediano 1,5 ms y p95 9,5 ms; 848 texturas, 99.058 triángulos y 270 llamadas de dibujo. Son contadores/costes de esta prueba, no VRAM exacta ni FPS de una GPU real. Pruebas HTTP, móvil y `file://` verifican física WASM, superficies, guardado/carga y química sin errores.
+Prueba Chromium local con WebGL por software y 216 cuerpos (`tests/browser-wasm-performance-results.json`): backend WASM, arena 8 MiB, cola máxima observada 1 (límite 1), frame principal mediano 1,2 ms y p95 8,6 ms en la última regresión; 819 texturas, 99.058 triángulos y 270 llamadas de dibujo. Son contadores/costes de esta prueba, no VRAM exacta ni FPS de una GPU real. Pruebas HTTP, móvil y `file://` verifican física WASM, superficies, guardado/carga y química sin errores.
 
 ## Química y habitabilidad · 0.9
 
@@ -115,7 +148,7 @@ Prueba Chromium local con WebGL por software y 216 cuerpos (`tests/browser-wasm-
 - **Contactos físicos por defecto:** radios físicos estimados para estrella y sólidos. Impactos ampliados activa contactos con mallas de tamaño exagerado solo como demostración. Desde 0.8 ningún sólido ya resuelto dinámicamente se fusiona por el mecanismo estadístico. La fusión dinámica combina masa, posición y velocidad; no se modela hidrodinámica de impactos.
 - **Texturas HD:** mapas esféricos deterministas generados con ruido simplex, color de hasta 4096×2048 al seguir un cuerpo (2048×1024 en móviles), relieve y rugosidad separados, cráteres con cuenca y borde, costas, hielo, lava emisiva y bandas turbulentas. Nubes independientes y anillos de alta frecuencia. También se texturizan cuerpos menores. Son superficies artísticas, no mapas reales del Sistema Solar.
 - **Carga progresiva:** vista general en 512 px; cálculo de alta resolución en Web Worker. Solo se conserva un conjunto de alta resolución, que se descarga al salir del seguimiento. No depende de imágenes remotas ni de servicios de IA. La cámara encuadra el hemisferio iluminado para inspeccionar el material.
-- **Límites:** lunas animadas con Kepler, masa incluida en el anfitrión; compañeras integradas con condiciones iniciales aproximadas. No se resuelven mareas, relatividad ni dinámica de gas. La evolución estelar y la acreción estadística permanecen aproximadas. El integrador no constituye una herramienta científica de efemérides.
+- **Límites:** desde 0.11 las lunas también se integran como masas independientes; compañeras integradas con condiciones iniciales aproximadas. No se resuelven mareas, relatividad ni dinámica de gas. La evolución estelar y la acreción estadística permanecen aproximadas. El integrador no constituye una herramienta científica de efemérides.
 
 ## Verificación
 
@@ -154,7 +187,7 @@ La formación dura 8 segundos y resume 3 Ma. Añade polvo, asteroides o gas ajus
 ## Alcance científico
 
 - Unidades internas: Ma, UA, masas solares para estrellas, terrestres para sólidos.
-- Órbitas de sólidos integradas por gravedad newtoniana de N cuerpos; lunas locales idealizadas con Kepler. No se resuelven mareas, hidrodinámica, química ni atmósferas. Compañeras con gravedad activa; no se añade su contribución a la temperatura.
+- Órbitas de sólidos integradas por gravedad newtoniana de N cuerpos; lunas integradas con N cuerpos desde 0.11. No se resuelven mareas, hidrodinámica, química ni atmósferas. Compañeras con gravedad activa; no se añade su contribución a la temperatura.
 - La condensación y captura de gas usan tasas ilustrativas; la captura asume gas comóvil con el núcleo. Los sólidos dinámicos solo colisionan por contacto. Fusiones dinámicas conservan masa y momento lineal; impactos rápidos pueden dispersar masa hacia un reservorio explícito. Las lunas se incluyen en el balance de masa.
 - Polvo → poblaciones de planetesimales → embriones (≥0,005 M⊕) → protoplanetas (≥0,1 M⊕). Umbrales de interfaz, no definiciones astronómicas universales. Los planetas conocidos de los presets se etiquetan como planetas, incluido Mercurio. El gas se captura en núcleos ≥10 M⊕ o se dispersa.
 - Vida estelar aproximada: 10.000 Ma × M^-2,5. Evolución discreta a gigante roja y enana blanca (<8 M☉), estrella de neutrones o agujero negro. No modelos de evolución detallados ni supernova hidrodinámica. La integración usa la masa actual estelar, incluye viento isotrópico lento y eyección rápida aproximada; no patadas de supernova. Los datos personalizados de estrella de presets sustituyen la estimación de masa y luminosidad genérica.

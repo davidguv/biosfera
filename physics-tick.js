@@ -1,3 +1,4 @@
+import {updateSatelliteBindings} from './satellite-dynamics.js';
 import {displayDistance,displayRadius,sweptContact,stellarLayout} from './layout.js';
 import {starBase} from './simulation.js';
 import {Universe} from './simulation.js';
@@ -23,5 +24,6 @@ export function runPhysicsTick(job){
  if(job.expandedContacts)expandedContacts(u,before,job.wallSeconds);
  const evolution=Math.max(0,job.evolutionMyr||0),steps=Math.min(240,Math.max(1,Math.ceil(evolution/.08))),dt=evolution/steps;
  if(evolution&&u.evolve)for(let i=0;i<steps;i++){u.step(dt);if(performance.now()-start>=budget)break;}
+ updateSatelliteBindings(u);
  return {id:job.id,generation:job.generation,universe:u.toJSON(),advanced,evolved:u.age-age,wallSeconds:job.wallSeconds,computeMs:performance.now()-start,backend:u.lastGravityBackend==='wasm'?'wasm-worker':'javascript-reference',restoreMs:restored-start,gravityMs:gravityEnd-restored,evolutionMs:performance.now()-gravityEnd};
 }

@@ -50,5 +50,5 @@ test('binary initialization uses a local A-B orbit rather than two unrelated out
 
 test('legacy saves migrate progenitor-mass orbits once, not again on every worker restore',()=>{
  const old=new Universe(2),b=planet(old,10,.2);ensureMotion(old);old.age=12000;const data=JSON.parse(JSON.stringify(old));delete data.physicsModelVersion;
- const migrated=Universe.restore(data),current=orbitalElements(migrated.bodies[0],migrated);assert.equal(migrated.physicsModelVersion,8);close(current.e,.2,1e-8);assert.ok(current.a>19);const restored=Universe.restore(JSON.parse(JSON.stringify(migrated)));assert.deepEqual(restored.bodies[0].motion,migrated.bodies[0].motion);assert.deepEqual(restored.starMotion,migrated.starMotion);
+ const migrated=Universe.restore(data),current=orbitalElements(migrated.bodies[0],migrated);assert.equal(migrated.physicsModelVersion,11);close(current.e,.2,1e-8);assert.ok(current.a>19);const restored=Universe.restore(JSON.parse(JSON.stringify(migrated)));assert.deepEqual(restored.bodies[0].motion,migrated.bodies[0].motion);assert.deepEqual(restored.starMotion,migrated.starMotion);
 });

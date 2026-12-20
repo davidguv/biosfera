@@ -10,15 +10,11 @@ export class AsyncPhysics {
  setProfile(profile){if(!PHYSICS_PROFILES[profile])return;this.profile=profile;this.invalidate();}
  position(b,u,now=this.clock()){
   const end=this.to.get(b.id);if(!end)return b.motion&&u.starMotion?pos(b,u):null;const start=this.from.get(b.id)||end,t=Math.max(0,Math.min(1,(now-this.transition)/this.duration));
-  const r0=Math.hypot(start.x,start.y,start.z),r1=Math.hypot(end.x,end.y,end.z),radius=r0+(r1-r0)*t;
-  if(r0<1e-12||r1<1e-12)return {x:end.x,y:end.y,z:end.z};
-  const dot=Math.max(-1,Math.min(1,(start.x*end.x+start.y*end.y+start.z*end.z)/(r0*r1)));let x,y,z;
-  if(dot<-.9995){const ux=start.x/r0,uy=start.y/r0,uz=start.z/r0,axis=Math.abs(uy)<.9?{x:-uz,y:0,z:ux}:{x:uy,y:-ux,z:0},length=Math.hypot(axis.x,axis.y,axis.z),angle=Math.PI*t;x=ux*Math.cos(angle)+axis.x/length*Math.sin(angle);y=uy*Math.cos(angle)+axis.y/length*Math.sin(angle);z=uz*Math.cos(angle)+axis.z/length*Math.sin(angle);}
-  else{const angle=Math.acos(dot),sin=Math.sin(angle),a=sin>.001?Math.sin((1-t)*angle)/sin:1-t,b=sin>.001?Math.sin(t*angle)/sin:t;x=start.x/r0*a+end.x/r1*b;y=start.y/r0*a+end.y/r1*b;z=start.z/r0*a+end.z/r1*b;}
-  const length=Math.hypot(x,y,z)||1;return{x:x/length*radius,y:y/length*radius,z:z/length*radius};
+  if(b.parentId){const pe=this.to.get(b.parentId),ps=this.from.get(b.parentId)||pe;if(pe&&ps){const a={x:start.x-ps.x,y:start.y-ps.y,z:start.z-ps.z},e={x:end.x-pe.x,y:end.y-pe.y,z:end.z-pe.z},offset=interpolate(a,e,t),centre=interpolate(ps,pe,t);return {x:centre.x+offset.x,y:centre.y+offset.y,z:centre.z+offset.z};}}
+  return interpolate(start,end,t);
  }
  renderYears(now=this.clock()){if(this.toYears===null)return null;const t=Math.max(0,Math.min(1,(now-this.transition)/this.duration));return this.fromYears+(this.toYears-this.fromYears)*t;}
- capture(u,now){const previousYears=this.renderYears(now);const from=new Map(),to=new Map();for(const b of [...u.bodies,...(u.companions||[])])if(b.motion){from.set(b.id,this.position(b,u,now)||pos(b,u));to.set(b.id,pos(b,u));}this.from=from;this.to=to;this.fromYears=previousYears??(u.orbitYears||0);this.toYears=u.orbitYears||0;this.duration=Math.max(16,Math.min(120,this.lastReceipt?now-this.lastReceipt:1000/PHYSICS_PROFILES[this.profile].hz));this.transition=now;this.lastReceipt=now;}
+ capture(u,now){const previousYears=this.renderYears(now);const from=new Map(),to=new Map();for(const b of [...u.bodies,...(u.moons||[]),...(u.companions||[])])if(b.motion){from.set(b.id,this.position(b,u,now)||pos(b,u));to.set(b.id,pos(b,u));}this.from=from;this.to=to;this.fromYears=previousYears??(u.orbitYears||0);this.toYears=u.orbitYears||0;this.duration=Math.max(16,Math.min(120,this.lastReceipt?now-this.lastReceipt:1000/PHYSICS_PROFILES[this.profile].hz));this.transition=now;this.lastReceipt=now;}
  receive(data){
   if(!this.pending||data.id!==this.pending.id)return;this.pending=null;
   if(data.generation!==this.generation||!this.active){this.stats.discarded++;return;}
@@ -40,4 +36,13 @@ export class AsyncPhysics {
   }catch(error){this.fail(String(error));return false;}
  }
  diagnostics(){return {...this.stats,profile:this.profile,pending:!!this.pending,queued:this.pending?1:0,hz:PHYSICS_PROFILES[this.profile].hz};}
+}
+
+function interpolate(start,end,t){
+  const r0=Math.hypot(start.x,start.y,start.z),r1=Math.hypot(end.x,end.y,end.z),radius=r0+(r1-r0)*t;
+  if(r0<1e-12||r1<1e-12)return {x:end.x,y:end.y,z:end.z};
+  const dot=Math.max(-1,Math.min(1,(start.x*end.x+start.y*end.y+start.z*end.z)/(r0*r1)));let x,y,z;
+  if(dot<-.9995){const ux=start.x/r0,uy=start.y/r0,uz=start.z/r0,axis=Math.abs(uy)<.9?{x:-uz,y:0,z:ux}:{x:uy,y:-ux,z:0},length=Math.hypot(axis.x,axis.y,axis.z),angle=Math.PI*t;x=ux*Math.cos(angle)+axis.x/length*Math.sin(angle);y=uy*Math.cos(angle)+axis.y/length*Math.sin(angle);z=uz*Math.cos(angle)+axis.z/length*Math.sin(angle);}
+  else{const angle=Math.acos(dot),sin=Math.sin(angle),a=sin>.001?Math.sin((1-t)*angle)/sin:1-t,b=sin>.001?Math.sin(t*angle)/sin:t;x=start.x/r0*a+end.x/r1*b;y=start.y/r0*a+end.y/r1*b;z=start.z/r0*a+end.z/r1*b;}
+  const length=Math.hypot(x,y,z)||1;return{x:x/length*radius,y:y/length*radius,z:z/length*radius};
 }
