@@ -2,7 +2,7 @@
   "slingshot": {
     "boundInitially": true,
     "boundFinally": false,
-    "physicalClock": 0.004099999999999999
+    "physicalClock": 0.004133199999999999
   },
   "satellite": "released with mass/state preserved",
   "collision": "physical merger and visible effect",

@@ -26,6 +26,7 @@ let encounterFocus=null,encounterLast=null,encounterNeedsFrame=false;
 let following=null,followTransition=0,followLast=null,selectionKey="",rosterKey="";
 const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const director=new CinematicCamera({reducedMotion});let cinemaView=null;
+try{const saved=localStorage.getItem('biosfera-camera-comfort');if(saved)director.setComfort(saved);}catch{}
 let universe=new Universe(),paused=false,speed=1,birth=0,born=false,visualYears=0,selected=null,lastEvents='',toastTimer;
 const speeds=[.01,.1,1,100,1000];
 let starLayout=stellarLayout(universe.star,universe.age);
@@ -172,8 +173,11 @@ function updateUI(){const state=stellarState(universe.star,universe.age),t=starB
 
 }
 function startAuto(){
+ const position=camera.position.clone(),target=controls.target.clone();
  stopFollow();encounterFocus=null;controls.enableDamping=false;controls.update();controls.enableDamping=true;controls.enabled=false;controls.minDistance=.0001;
- director.start(camera.position.toArray(),controls.target.toArray());camera.near=.0001;camera.updateProjectionMatrix();
+ // Clear OrbitControls inertia without applying its last delta to the opening.
+ camera.position.copy(position);controls.target.copy(target);camera.lookAt(target);
+ director.start(position.toArray(),target.toArray());camera.near=.0001;camera.updateProjectionMatrix();
  $('auto-camera').setAttribute('aria-pressed','true');$('auto-camera').classList.add('active');$('cinema-status').hidden=false;document.body.classList.add('cinematic');
 }
 function stopAuto(){director.stop();controls.enabled=true;$('auto-camera').setAttribute('aria-pressed','false');$('auto-camera').classList.remove('active');$('cinema-status').hidden=true;document.body.classList.remove('cinematic');}
@@ -196,6 +200,8 @@ function updateEncounterFrame(dt){
 }
 
 $('auto-camera').onclick=()=>director.enabled?stopAuto():startAuto();
+$('camera-comfort').value=director.comfort;
+$('camera-comfort').onchange=()=>{director.setComfort($('camera-comfort').value);try{localStorage.setItem('biosfera-camera-comfort',director.comfort);}catch{}};
 $('stop-auto').onclick=stopAuto;
 const manualCamera=()=>{if(director.enabled)stopAuto();encounterFocus=null;};
 renderer.domElement.addEventListener('pointerdown',manualCamera,{capture:true});renderer.domElement.addEventListener('wheel',manualCamera,{passive:true,capture:true});
@@ -252,4 +258,4 @@ function animate(now){requestAnimationFrame(animate);const frameStart=performanc
 }
 updateUI();requestAnimationFrame(animate);
 // Read-only diagnostics for browser smoke tests and reproducible inspection.
-window.biosfera={physicalDiagnostics:()=>physicalDiagnostics(universe),geometry:()=>({starLayout,orbitSegments:orbitGroup.children.map(line=>Array.from(line.geometry.attributes.position.array))}),performance:()=>({textures:textureGenerationDiagnostics(),physics:physics.diagnostics(),render:{...renderStats,samples:[...renderStats.samples]},graphics:{...renderer.info.memory,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,points:renderer.info.render.points,pixelRatio:renderer.getPixelRatio()},bodies:universe.bodies.length,orbitYears:universe.orbitYears||0}),snapshot:()=>JSON.parse(JSON.stringify({starLayout,cinema:{enabled:director.enabled,shot:director.shot,subjectId:director.subjectId,elapsed:director.time||0},physics:physics.diagnostics(),render:renderStats,selectedTexture:surfaceDiagnostics(objectFor(selected)),orbitYears:universe.orbitYears||0,orbitRate,actualOrbitRate,expandedContacts,gravity:'velocity-verlet',orbits:universe.bodies.map(b=>({id:b.id,...orbitalElements(b,universe)})),age:universe.age,born,paused,camera:camera.position.toArray(),target:controls.target.toArray(),following,selected,effectCount:effects.total,audio:effects.enabled,audioState:effects.context?.state,audioPlays:effects.soundCount,layout:universe.bodies.map(b=>({id:b.id,radius:objects.get(b.id)?.scale.x||bodyRadius(b),visible:objects.get(b.id)?.visible,position:objects.get(b.id)?.position.toArray()})),moonLayout:universe.moons.map(m=>({id:m.id,parentId:m.parentId,distance:moonVisualDistance(m,universe.bodies.find(p=>p.id===m.parentId)),radius:moonObjects.get(m.id)?.scale.x})),evolve:universe.evolve,system:universe.systemName,moons:universe.moons,bodies:universe.bodies,clouds:universe.clouds,companions:universe.companions,mass:universe.totalMass(),input:universe.input,mergers:universe.mergers,contacts:universe.contacts||0,fragmentations:universe.fragmentations,stellarLedger:stellarLedger(universe),star:stellarState(universe.star,universe.age)}))};
+window.biosfera={physicalDiagnostics:()=>physicalDiagnostics(universe),geometry:()=>({starLayout,orbitSegments:orbitGroup.children.map(line=>Array.from(line.geometry.attributes.position.array))}),performance:()=>({textures:textureGenerationDiagnostics(),physics:physics.diagnostics(),render:{...renderStats,samples:[...renderStats.samples]},graphics:{...renderer.info.memory,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,points:renderer.info.render.points,pixelRatio:renderer.getPixelRatio()},bodies:universe.bodies.length,orbitYears:universe.orbitYears||0}),snapshot:()=>JSON.parse(JSON.stringify({starLayout,cinema:{enabled:director.enabled,shot:director.shot,subjectId:director.subjectId,elapsed:director.time||0,comfort:director.comfort,style:cinemaView?.style||null,elevation:cinemaView?.elevation??null,limits:director.limits()},physics:physics.diagnostics(),render:renderStats,selectedTexture:surfaceDiagnostics(objectFor(selected)),orbitYears:universe.orbitYears||0,orbitRate,actualOrbitRate,expandedContacts,gravity:'velocity-verlet',orbits:universe.bodies.map(b=>({id:b.id,...orbitalElements(b,universe)})),age:universe.age,born,paused,camera:camera.position.toArray(),cameraFov:camera.fov,cameraUp:camera.up.toArray(),target:controls.target.toArray(),following,selected,effectCount:effects.total,audio:effects.enabled,audioState:effects.context?.state,audioPlays:effects.soundCount,layout:universe.bodies.map(b=>({id:b.id,radius:objects.get(b.id)?.scale.x||bodyRadius(b),visible:objects.get(b.id)?.visible,position:objects.get(b.id)?.position.toArray()})),moonLayout:universe.moons.map(m=>({id:m.id,parentId:m.parentId,distance:moonVisualDistance(m,universe.bodies.find(p=>p.id===m.parentId)),radius:moonObjects.get(m.id)?.scale.x})),evolve:universe.evolve,system:universe.systemName,moons:universe.moons,bodies:universe.bodies,clouds:universe.clouds,companions:universe.companions,mass:universe.totalMass(),input:universe.input,mergers:universe.mergers,contacts:universe.contacts||0,fragmentations:universe.fragmentations,stellarLedger:stellarLedger(universe),star:stellarState(universe.star,universe.age)}))};

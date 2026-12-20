@@ -1,22 +1,37 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
 import {CinematicCamera} from '../cinematic-camera.js';
 const scene={extent:40,starRadius:1.2,subjects:[{id:1,name:'Tierra',position:[10,0,0],radius:.3},{id:2,name:'Marte',position:[-20,0,-10],radius:.2}]};
-test('Auto starts from the current view, visits planets continuously and stays outside the star',()=>{
- const d=new CinematicCamera({shotSeconds:4});d.start([30,20,30],[0,0,0]);assert.deepEqual(d.position,[30,20,30]);let previous=[...d.position],maxMove=0;const visited=new Set();
- for(let i=0;i<2400;i++){const p=d.update(1/60,scene);assert.ok([...p.position,...p.target].every(Number.isFinite));assert.ok(Math.hypot(...p.position)>=scene.starRadius*1.12-1e-8);maxMove=Math.max(maxMove,Math.hypot(...p.position.map((v,i)=>v-previous[i])));previous=p.position;visited.add(p.subjectId);}
- assert.ok(visited.has(1)&&visited.has(2)&&visited.has(null));assert.ok(maxMove<1,`continuous frame displacement ${maxMove}`);
+const direction=o=>{const d=o.target.map((v,i)=>v-o.position[i]),r=Math.hypot(...d);return d.map(v=>v/r);};
+const angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a.reduce((s,v,i)=>s+v*b[i],0))))*180/Math.PI;
+test('Auto starts from the exact current view and provides long, genuinely vertical shots',()=>{
+ const d=new CinematicCamera();d.start([30,20,30],[0,0,0]);assert.deepEqual(d.position,[30,20,30]);assert.deepEqual(d.target,[0,0,0]);let minY=Infinity,maxY=-Infinity,maxStep=0,previous=[...d.position];const visited=new Set(),styles=new Set();
+ for(let i=0;i<60*600;i++){const o=d.update(1/60,scene);assert.ok([...o.position,...o.target].every(Number.isFinite));assert.ok(Math.hypot(...o.position)>scene.starRadius*1.1);minY=Math.min(minY,o.position[1]);maxY=Math.max(maxY,o.position[1]);maxStep=Math.max(maxStep,Math.hypot(...o.position.map((v,j)=>v-previous[j])));previous=o.position;visited.add(o.subjectId);styles.add(o.style);}
+ assert.ok(visited.has(1)&&visited.has(2)&&visited.has(null));assert.ok(styles.has('Lateral')&&styles.has('Rasante')&&styles.has('Elevado'));assert.ok(minY<0&&maxY>15);assert.ok(maxStep<.04,`step ${maxStep}`);
 });
-test('camera pauses its clock, handles empty/removed targets and stops without mutating the scene',()=>{
- const input=structuredClone(scene),d=new CinematicCamera();d.start([20,15,20],[0,0,0]);d.update(.05,input);const saved={p:[...d.position],t:d.time};d.update(0,input);assert.deepEqual(d.position,saved.p);assert.equal(d.time,saved.t);
- for(let i=0;i<100;i++)d.update(.05,{subjects:[],extent:20,starRadius:1});assert.ok(d.position.every(Number.isFinite));assert.deepEqual(input,scene);d.stop();assert.equal(d.update(.05,scene),null);
+test('moving, disappearing and teleported planets never bypass the pan or movement limits',()=>{
+ for(const fps of [30,60,120]){
+  const d=new CinematicCamera();d.start([30,20,30],[0,0,0]);let previous=d.update(0,scene),oldVelocity=null,peakPan=0,peakAcceleration=0;
+  for(let i=0;i<fps*120;i++){
+   const t=i/fps,subjects=[{id:1,name:'Rápido',position:[8*Math.cos(t*2),0,8*Math.sin(t*2)],radius:.3},{id:2,name:'Exterior',position:[35*Math.cos(t*.15),0,35*Math.sin(t*.15)],radius:.5}];
+   if(i===fps*45)subjects[0].position=[-200,80,100];if(i>fps*70&&i<fps*80)subjects.splice(0,1);
+   const o=d.update(1/fps,{...scene,subjects}),v=o.position.map((x,j)=>(x-previous.position[j])*fps);
+   peakPan=Math.max(peakPan,angle(direction(o),direction(previous))*fps);
+   if(oldVelocity)peakAcceleration=Math.max(peakAcceleration,Math.hypot(...v.map((x,j)=>(x-oldVelocity[j])*fps))/Math.hypot(...previous.position));
+   assert.ok(Math.hypot(...v)/Math.hypot(...previous.position)<.026);previous=o;oldVelocity=v;
+  }
+  assert.ok(peakPan<=.901,`${fps}fps pan ${peakPan}`);assert.ok(peakAcceleration<.012,`normalized acceleration ${peakAcceleration}`);
+ }
 });
-test('reduced-motion is opt-in and uses a slower shot clock',()=>{
- const normal=new CinematicCamera({shotSeconds:4}),slow=new CinematicCamera({shotSeconds:4,reducedMotion:true});assert.equal(slow.enabled,false);for(const d of [normal,slow])d.start([30,20,30],[0,0,0]);
- for(let i=0;i<100;i++){normal.update(.05,scene);slow.update(.05,scene);}assert.equal(normal.shot,1);assert.equal(slow.shot,0);
+test('fixed view, pausing and restart are exact, and never mutate the supplied scene',()=>{
+ const input=structuredClone(scene),d=new CinematicCamera();d.start([20,15,20],[0,0,0]);for(let i=0;i<100;i++)d.update(.05,input);const saved={p:[...d.position],target:[...d.target],t:d.time};
+ d.update(0,input);assert.deepEqual(d.position,saved.p);assert.equal(d.time,saved.t);d.setComfort('fixed');for(let i=0;i<500;i++)d.update(.05,{...input,subjects:[]});assert.deepEqual(d.position,saved.p);assert.deepEqual(d.target,saved.target);assert.equal(d.time,saved.t);
+ d.setComfort('slow');d.update(.05,input);assert.ok(Math.hypot(...d.position.map((v,i)=>v-saved.p[i]))<.001);assert.deepEqual(input,scene);d.stop();assert.equal(d.update(.05,scene),null);
 });
-test('close-up camera tracks a moving planet instead of looking at its old position',()=>{
- const d=new CinematicCamera(),local={extent:20,starRadius:1,subjects:[{id:1,name:'Mundo',position:[10,0,0],radius:.2}]};d.start([12,3,3],[10,0,0]);
- for(let i=0;i<780;i++)d.update(1/60,local);const before=Math.hypot(...d.target.map((v,i)=>v-local.subjects[0].position[i]));
- for(let i=0;i<30;i++){local.subjects[0].position[2]+=.03;d.update(1/60,local);}
- const after=Math.hypot(...d.target.map((v,i)=>v-local.subjects[0].position[i]));assert.ok(after<before+.01,`target lag ${after}`);
+test('reduced motion defaults to fixed view; explicit slow mode has lower limits',()=>{
+ const normal=new CinematicCamera(),reduced=new CinematicCamera({reducedMotion:true});assert.equal(normal.comfort,'slow');assert.equal(reduced.comfort,'fixed');assert.equal(reduced.enabled,false);reduced.setComfort('slow');assert.ok(reduced.limits().pan<normal.limits().pan);
+});
+test('orientation is rate-limited independently of a planet running behind the camera',()=>{
+ const d=new CinematicCamera({comfort:'gentle'});d.start([10,1,1],[10,0,0]);let previous=d.update(0,scene);
+ for(let i=0;i<6000;i++){const p=[Math.sin(i*.1)*30,Math.sin(i*.2)*15,Math.cos(i*.1)*30],o=d.update(.02,{...scene,subjects:[{id:1,name:'Volátil',position:p,radius:.1}]});assert.ok(angle(direction(o),direction(previous))/.02<1.601);previous=o;}
 });

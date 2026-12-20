@@ -1,4 +1,4 @@
-# Biosfera · Alpha 0.11
+# Biosfera · Alpha 0.12
 
 Laboratorio astronómico 3D para navegador en español. Three.js + Vite; sin cuentas, pagos ni recursos gráficos remotos.
 
@@ -23,6 +23,26 @@ Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias c
 
 Descomprime el ZIP y abre **JUGAR.html** con un navegador moderno y WebGL. Es autocontenido: no hace falta Node ni conexión a un CDN. El guardado local puede variar según la política del navegador con archivos locales.
 
+## Cámara cinematográfica de confort · 0.12
+
+Se sustituye el Auto de 0.11, no solo su duración. El anterior heredaba directamente la traslación orbital de los planetas y no limitaba el giro; además elevaba todos los traslados con un arco. Una curva suave de posición no implica una orientación cómoda.
+
+- **Muy suave** es el valor predeterminado: límite de orientación de 0,9°/s, giro de recorrido de 0,4°/s, variación vertical de 0,35°/s y dolly logarítmico de hasta 1,8%/s. Aceleración limitada y entrada progresiva; no se suman desplazamientos de planetas por fuera del controlador.
+- **Suave** permite un recorrido algo más ágil, todavía limitado a 1,6°/s de orientación. **Vista fija** detiene exactamente la cámara; no pausa ni cambia la física. Los ajustes se conservan en este navegador.
+- `prefers-reduced-motion` propone Vista fija cuando no hay una preferencia explícita guardada. Si se elige movimiento voluntariamente, aplica límites todavía menores.
+- Planos **laterales**, **rasantes** (también bajo el plano orbital), **elevados** y panorámicas. Horizonte con eje Y estable; sin balanceo, temblores añadidos, oscilaciones sinusoidales ni cambios de FOV. El objetivo vertical no es una subida automática en cada transición.
+- Visitas a vecinos, planos largos y asentamiento antes del siguiente destino. El planificador no acelera para cumplir un plazo. El movimiento de aproximación y la mirada se controlan por separado; los cuerpos que se mueven demasiado rápido se presentan en planos orbitales amplios, no se persiguen a toda velocidad.
+- Se conserva la pose al entrar y se elimina la inercia pendiente de OrbitControls sin aplicar su último salto. No se recoloca de golpe la cámara al evitar la estrella.
+- Esc, Salir, arrastre y rueda siguen cancelando Auto; los diálogos y pestaña oculta suspenden el recorrido. La física WASM y sus relojes no se modifican.
+
+### Comprobaciones de movimiento
+
+`npm run bench:camera` reproduce 120 segundos con los mismos dos objetivos móviles y pose inicial a 30/60/120 fps. En la prueba de 60 fps, el pico de giro baja de **34,48°/s** (0.11) a **0,43°/s** con Muy suave; el límite del controlador es 0,9°/s. El dato de esa escena no es una garantía médica ni implica que cualquier animación resulte cómoda para todas las personas. Vista fija sigue disponible en todo momento.
+
+Las pruebas comprueban giro incluso con objetivos teletransportados/eliminados, traslación y aceleración normalizadas, pausa/reanudación, planos por encima y por debajo del plano orbital, y preferencias de movimiento reducido. Resultados: `tests/camera-comfort-benchmark.json` y `tests/browser-camera-comfort-results.json`.
+
+Criterios consultados: [W3C · Animation from interactions](https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions), [Xbox Accessibility Guideline 117 · Visual distractions and motion](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117), [Game Accessibility Guidelines · Camera movement](https://gameaccessibilityguidelines.com/avoid-or-provide-option-to-disable-any-difference-between-controller-movement-and-camera-movement/). Son referencias de diseño, no una certificación de accesibilidad del juego completo.
+
 ## Encuentros físicos y cámara Auto · 0.11
 
 **Los planetas ya sentían fuerzas recíprocas; la limitación anterior eran los satélites prefijados.** Ahora estrellas, planetas y lunas entran juntos en el integrador WASM de doble precisión. No se añade una atracción visual ni un impulso al detectar proximidad.
@@ -43,7 +63,7 @@ En **Sistemas de ejemplo**:
 
 Usan las mismas ecuaciones y reglas del juego; solo se eligen condiciones iniciales. Se encuadran de cerca, con zoom suave de seguimiento, radios físicos en la vista local y 0,002 años/s para observar el encuentro. Así no se confunde el radio visual gigante de la vista general con un contacto físico. No son efemérides ni una simulación de sistemas reales.
 
-### Auto cinematográfico
+### Auto cinematográfico original de 0.11 (sustituido por 0.12)
 
 Pulsa **▶ Auto**, junto a Centrar. Recorre los planetas y alterna panorámicas, con traslaciones suaves, deriva de encuadre y un corredor de transición elevado. La cámara sigue posiciones actuales y no cambia masas, fuerzas ni el reloj solicitado.
 

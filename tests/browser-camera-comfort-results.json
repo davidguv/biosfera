@@ -1,0 +1,17 @@
+{
+  "samples": 416,
+  "actualPeakPanDegreesPerSecond": 0.6449653326143777,
+  "verticalMotionObserved": true,
+  "fixedViewExact": true,
+  "slowResume": true,
+  "fovStable": true,
+  "worldUpStable": true,
+  "physicsUnchanged": true,
+  "dialogPause": true,
+  "manualExit": true,
+  "mobile": true,
+  "preferencePersists": true,
+  "reducedMotionDefaultsToFixed": true,
+  "standalone": true,
+  "errors": 0
+}

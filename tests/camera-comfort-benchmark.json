@@ -1,0 +1,42 @@
+{
+  "method": "120 simulated seconds, same two moving targets and initial pose, no rendering or physics changes; world units are scene-specific, not a medical comfort guarantee",
+  "legacy": {
+    "commit": "ee6dfeb",
+    "fps": 60,
+    "peakAngularDegreesPerSecond": 34.482380777239044,
+    "peakWorldSpeed": 22.542793516275353,
+    "peakWorldAcceleration": 35.4095349074122
+  },
+  "current": [
+    {
+      "fps": 30,
+      "comfort": "slow",
+      "seconds": 120,
+      "peakAngularDegreesPerSecond": 0.4296789120890727,
+      "peakWorldSpeed": 0.6781457365160842,
+      "peakWorldAcceleration": 0.23308885222810186,
+      "minElevation": -4.5242519538499195,
+      "maxElevation": 25.239401820678914
+    },
+    {
+      "fps": 60,
+      "comfort": "slow",
+      "seconds": 120,
+      "peakAngularDegreesPerSecond": 0.42967835778234614,
+      "peakWorldSpeed": 0.6779406157698938,
+      "peakWorldAcceleration": 0.2331152228053404,
+      "minElevation": -4.530115333712357,
+      "maxElevation": 25.239401820678914
+    },
+    {
+      "fps": 120,
+      "comfort": "slow",
+      "seconds": 120,
+      "peakAngularDegreesPerSecond": 0.42968080045896484,
+      "peakWorldSpeed": 0.6778384091435453,
+      "peakWorldAcceleration": 0.2331282833819698,
+      "minElevation": -4.518964935569856,
+      "maxElevation": 25.239401820678914
+    }
+  ]
+}

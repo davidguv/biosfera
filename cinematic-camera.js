@@ -1,38 +1,98 @@
-// Camera-only choreography: no imports from physics or simulation, no RNG.
-const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),length=v=>Math.hypot(...v),add=(a,b)=>a.map((v,i)=>v+b[i]);
-const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*t*(t*(t*6-15)+10);};
-function spring(x,v,target,dt,omega){const e=Math.exp(-omega*dt);for(let i=0;i<3;i++){const d=x[i]-target[i],c=v[i]+omega*d;x[i]=target[i]+(d+c*dt)*e;v[i]=(v[i]-omega*c*dt)*e;}}
+// Camera choreography only. No physics writes, inherited orbital velocities,
+// oscillation, FOV animation, banking, or positional/aim snaps.
+const PI=Math.PI,DEG=PI/180,TAU=PI*2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),norm=v=>Math.hypot(...v),sub=(a,b)=>a.map((v,i)=>v-b[i]);
+const profiles={slow:{pan:.9,travel:.4,vertical:.35,dolly:.018,settle:12,timeout:100},gentle:{pan:1.6,travel:.7,vertical:.6,dolly:.03,settle:9,timeout:75}};
+export const CAMERA_PROFILES=Object.freeze({slow:Object.freeze({...profiles.slow}),gentle:Object.freeze({...profiles.gentle})});
+const axis=value=>({value,velocity:0,acceleration:0});
+const nearAngle=(value,reference)=>reference+((value-reference+PI)%TAU+TAU)%TAU-PI;
+const spherical=p=>({radius:Math.max(norm(p),1e-8),azimuth:Math.atan2(p[0],p[2]),elevation:Math.atan2(p[1],Math.hypot(p[0],p[2]))});
+function integrate(a,goal,dt,speed,angular=false){
+ if(angular)goal=nearAngle(goal,a.value);
+ const acceleration=speed/4,jerk=acceleration/2;
+ const desiredVelocity=clamp((goal-a.value)/5,-speed*.8,speed*.8);
+ const desiredAcceleration=clamp((desiredVelocity-a.velocity)/2,-acceleration,acceleration);
+ a.acceleration+=clamp(desiredAcceleration-a.acceleration,-jerk*dt,jerk*dt);
+ const before=a.velocity;a.velocity=clamp(a.velocity+a.acceleration*dt,-speed,speed);
+ a.value+=(before+a.velocity)*.5*dt;
+}
+const angleBetween=(a,b)=>{const A=norm(a),B=norm(b);return A&&B?Math.acos(clamp(a.reduce((s,v,i)=>s+v*b[i],0)/(A*B),-1,1)):0;};
 export class CinematicCamera {
- constructor({reducedMotion=false,shotSeconds=14}={}){this.reducedMotion=reducedMotion;this.shotSeconds=shotSeconds;this.enabled=false;this.elapsed=0;this.shot=0;this.subjectId=null;}
- start(position,target){this.position=[...position];this.target=[...target];this.velocity=[0,0,0];this.targetVelocity=[0,0,0];this.enabled=true;this.elapsed=0;this.time=0;this.shot=0;this.previousId=null;this.subjectId=null;this.lastSubjects=new Map();}
+ constructor({reducedMotion=false,comfort=reducedMotion?'fixed':'slow',shotSeconds=45}={}){
+  this.reducedMotion=reducedMotion;this.comfort=['slow','gentle','fixed'].includes(comfort)?comfort:'slow';this.shotSeconds=shotSeconds;this.enabled=false;this.shot=0;this.subjectId=null;this.elapsed=0;this.time=0;
+ }
+ start(position,target){
+  this.position=[...position];this.target=[...target];this.enabled=true;this.time=0;this.elapsed=0;this.shot=0;this.subjectId=null;this.plan=null;this.hold=0;this.visited=new Set();this.history=new Map();
+  const p=spherical(position),delta=sub(target,position),distance=Math.max(norm(delta),.0001);
+  this.axes={radius:axis(Math.log(p.radius)),azimuth:axis(p.azimuth),elevation:axis(p.elevation),yaw:axis(Math.atan2(delta[0],delta[2])),pitch:axis(Math.asin(clamp(delta[1]/distance,-1,1))),distance:axis(Math.log(distance))};
+ }
+ setComfort(comfort){
+  if(!['slow','gentle','fixed'].includes(comfort))return;this.comfort=comfort;
+  if(comfort==='fixed'&&this.axes)for(const a of Object.values(this.axes)){a.velocity=0;a.acceleration=0;}
+ }
  stop(){this.enabled=false;}
- view(id,subjects,extent,starRadius){
-  const subject=subjects.find(s=>s.id===id);
-  if(!subject){const angle=this.time*.018;return {target:[0,0,0],position:[Math.cos(angle)*extent,extent*.65,Math.sin(angle)*extent],name:'Panorámica del sistema'};}
-  const p=subject.position,r=length(p)||1,radial=[p[0]/r,0,p[2]/r],n=Math.hypot(radial[0],radial[2])||1,tangent=[-radial[2]/n,0,radial[0]/n];
-  const distance=Math.max(subject.radius*7,.04),drift=Math.sin(this.time*.09)*.2;
-  const offset=radial.map((v,i)=>-v*distance*.85+tangent[i]*distance*(.65+drift));offset[1]=distance*.65;
-  let position=add(p,offset);const R=length(position),safe=starRadius*1.35;
-  if(R<safe)position=position.map((v,i)=>v*(safe/Math.max(R,1e-8))+(i===1?.01:0));
-  return {target:p,position,name:subject.name};
+ limits(){const p=profiles[this.comfort]||profiles.slow,factor=this.comfort==='fixed'?0:this.reducedMotion?.6:1;return {...p,pan:p.pan*factor,travel:p.travel*factor,vertical:p.vertical*factor,dolly:p.dolly*factor};}
+ makePlan(subjects,extent,starRadius){
+  const p=this.limits(),overview=this.shot>0&&this.shot%4===0;
+  const shots=[{label:'Lateral',elevation:4},{label:'Rasante',elevation:-10},{label:'Elevado',elevation:20}],style=shots[this.shot%shots.length];
+  const describe=subject=>{
+   const s=subject.position,r=Math.max(norm(s),1),horizontal=Math.hypot(s[0],s[2])||1,radial=[s[0]/horizontal,0,s[2]/horizontal],tangent=[radial[2],0,-radial[0]],speed=this.history.get(subject.id)?.speed||0;
+   const wide=speed/r>p.pan*DEG*.8;let point,focus;
+   if(wide){
+    // Frame the whole orbital band. Never travel 110 degrees around a fast
+    // target just to end up chasing it from the opposite side.
+    const radius=Math.max(r*3.1,subject.radius*18,starRadius*2),azimuth=this.axes.azimuth.value+(this.shot%2?-.12:.12),elevation=style.elevation*DEG;
+    point=[radius*Math.cos(elevation)*Math.sin(azimuth),radius*Math.sin(elevation),radius*Math.cos(elevation)*Math.cos(azimuth)];focus=[0,0,0];
+   }else{
+    const distance=Math.max(subject.radius*14,r*.24,extent*.035,.35);
+    point=s.map((v,i)=>v-radial[i]*distance*.6+tangent[i]*distance*.8);point[1]=s[1]+Math.sin(style.elevation*DEG)*distance;focus=[...s];
+   }
+   return {point,focus,wide};
+  };
+  let subject=null;
+  if(!overview&&subjects.length){
+   let available=subjects.filter(s=>!this.visited.has(s.id));if(!available.length){this.visited.clear();available=subjects;}
+   const descriptors=new Map(available.map(s=>[s.id,describe(s)]));
+   const cost=s=>{const q=spherical(descriptors.get(s.id).point);return Math.abs(nearAngle(q.azimuth,this.axes.azimuth.value)-this.axes.azimuth.value)+Math.abs(Math.log(q.radius)-this.axes.radius.value)*.6;};
+   subject=[...available].sort((a,b)=>cost(a)-cost(b))[0];this.visited.add(subject.id);
+  }
+  this.subjectId=subject?.id??null;let point,focus,wide=false;
+  if(subject)({point,focus,wide}=describe(subject));
+  else{const angle=this.axes.azimuth.value+.22,r=Math.max(extent*1.1,starRadius*3);point=[Math.sin(angle)*r,r*Math.sin(24*DEG),Math.cos(angle)*r];focus=[0,0,0];}
+  const q=spherical(point);q.radius=Math.max(q.radius,starRadius*2);q.elevation=clamp(q.elevation,-24*DEG,38*DEG);
+  this.plan={...q,focus,wide,point,anchor:subject?[...subject.position]:null,label:subject?`${wide?'Plano orbital':style.label} · ${subject.name}`:'Panorámica · sistema',style:subject?style.label:'Panorámica'};
+  this.hold=0;this.elapsed=0;
  }
+
  update(dt,{subjects=[],extent=30,starRadius=1}={}){
-  if(!this.enabled)return null;dt=Math.max(0,Math.min(.05,dt));this.time+=dt;this.elapsed+=dt;
-  if(this.subjectId===null&&this.shot===0&&subjects.length)this.subjectId=subjects[0].id;
-  const duration=this.shotSeconds*(this.reducedMotion?1.5:1);
-  if(this.elapsed>=duration){this.elapsed-=duration;this.previousId=this.subjectId;this.shot++;const sequence=[null,...subjects.map(s=>s.id)];this.subjectId=sequence[(this.shot+1)%sequence.length];}
-  const a=this.view(this.previousId,subjects,extent,starRadius),b=this.view(this.subjectId,subjects,extent,starRadius),t=smooth(this.elapsed/(duration*.72));
-  // An elevated transfer corridor keeps the transition off the orbital plane.
-  const desired=mix(a.position,b.position,t);desired[1]+=Math.sin(Math.PI*t)*extent*.35;
-  // Feed forward the targets' physical translation; damping the absolute
-  // target alone would look behind a fast planet during a close fly-by.
-  const delta=id=>{const current=subjects.find(s=>s.id===id),old=this.lastSubjects.get(id);return current&&old?current.position.map((v,i)=>v-old[i]):[0,0,0];};
-  if(dt>0){const shift=mix(delta(this.previousId),delta(this.subjectId),t);this.position=add(this.position,shift);this.target=add(this.target,shift);}
-  this.lastSubjects=new Map(subjects.map(s=>[s.id,[...s.position]]));
-  const target=mix(a.target,b.target,t),omega=this.reducedMotion?.55:.95;
-  spring(this.position,this.velocity,desired,dt,omega);spring(this.target,this.targetVelocity,target,dt,omega);
-  const min=starRadius*1.12,R=length(this.position);
-  if(R<min){const normal=R>1e-10?this.position.map(v=>v/R):[0,1,0];this.position=normal.map(v=>v*min);const inward=this.velocity.reduce((s,v,i)=>s+v*normal[i],0);if(inward<0)this.velocity=this.velocity.map((v,i)=>v-inward*normal[i]);}
-  return {position:[...this.position],target:[...this.target],subjectId:this.subjectId,name:b.name,shot:this.shot,elapsed:this.time};
+  if(!this.enabled)return null;dt=clamp(Number.isFinite(dt)?dt:0,0,.05);
+  if(this.comfort==='fixed'||dt===0)return this.output();
+  this.time+=dt;this.elapsed+=dt;
+  const live=new Set(subjects.map(s=>s.id));for(const id of this.history.keys())if(!live.has(id))this.history.delete(id);for(const id of this.visited)if(!live.has(id))this.visited.delete(id);
+  for(const s of subjects){const prev=this.history.get(s.id),instant=prev?norm(sub(s.position,prev.position))/dt:0;this.history.set(s.id,{position:[...s.position],speed:prev?prev.speed+(instant-prev.speed)*Math.min(1,dt*2):0});}
+  // Brief stationary opening estimates target speed before choosing a close-up.
+  if(!this.plan&&this.time<.8)return this.output();
+  if(!this.plan)this.makePlan(subjects,extent,starRadius);
+  const limits=this.limits(),subject=subjects.find(s=>s.id===this.subjectId),plan=this.plan;
+  // New targets are planned once. A fast/deleted/teleported body can only cause
+  // a slow reframe; its displacement is NEVER applied to the camera.
+  const focus=subject&&!plan.wide&&norm(sub(subject.position,plan.anchor))<Math.max(subject.radius*10,norm(plan.anchor)*.15)?subject.position:plan.focus;
+  const a=this.axes;
+  integrate(a.radius,Math.log(Math.max(plan.radius,starRadius*1.5)),dt,limits.dolly);
+  integrate(a.azimuth,plan.azimuth,dt,limits.travel*DEG,true);
+  integrate(a.elevation,plan.elevation,dt,limits.vertical*DEG);
+  const r=Math.exp(a.radius.value),c=Math.cos(a.elevation.value);
+  this.position=[r*c*Math.sin(a.azimuth.value),r*Math.sin(a.elevation.value),r*c*Math.cos(a.azimuth.value)];
+  const aim=sub(focus,this.position),distance=Math.max(norm(aim),.001),budget=limits.pan*DEG/Math.SQRT2;
+  integrate(a.yaw,Math.atan2(aim[0],aim[2]),dt,budget,true);
+  integrate(a.pitch,clamp(Math.asin(clamp(aim[1]/distance,-1,1)),-78*DEG,78*DEG),dt,budget);
+  integrate(a.distance,Math.log(clamp(distance,.001,600)),dt,.05);
+  const direction=[Math.sin(a.yaw.value)*Math.cos(a.pitch.value),Math.sin(a.pitch.value),Math.cos(a.yaw.value)*Math.cos(a.pitch.value)],look=Math.exp(a.distance.value);
+  this.target=this.position.map((v,i)=>v+direction[i]*look);
+  const arrived=Math.abs(a.radius.value-Math.log(plan.radius))<.035&&Math.abs(nearAngle(plan.azimuth,a.azimuth.value)-a.azimuth.value)<2*DEG&&Math.abs(a.elevation.value-plan.elevation)<1.5*DEG&&angleBetween(direction,aim)<4*DEG;
+  this.hold=arrived?this.hold+dt:0;
+  if((this.elapsed>=this.shotSeconds&&this.hold>=limits.settle)||this.elapsed>=Math.max(this.shotSeconds*2,limits.timeout)){this.shot++;this.makePlan(subjects,extent,starRadius);}
+  return this.output();
  }
+ output(){return {position:[...this.position],target:[...this.target],subjectId:this.subjectId,name:this.comfort==='fixed'?'Vista fija':this.plan?.label||'Preparando plano suave',shot:this.shot,elapsed:this.time,comfort:this.comfort,style:this.plan?.style||'Panorámica',limits:this.limits(),elevation:this.axes.elevation.value/DEG};}
 }
