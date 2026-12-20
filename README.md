@@ -6,19 +6,13 @@ Laboratorio astronómico 3D para navegador en español. Three.js + Vite; sin cue
 
 Web: **https://davidguv.github.io/biosfera/**
 
-GitHub Pages publica automáticamente la carpeta `docs/` de `main`. El repositorio incluye tanto el código fuente como la versión compilada.
+Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias con `npm ci`, ejecuta las pruebas, compila para `/biosfera/` y despliega `dist/` en GitHub Pages.
 
-Para publicar cambios del juego:
-
-```sh
-npm ci
-npm run publish:pages
-# Revisar cambios, hacer commit del código y docs/, y push a main.
-```
-
-- En Settings → Pages: **Deploy from a branch**, rama **main**, carpeta **/docs**.
-- `npm run publish:pages` ejecuta las pruebas, compila para `/biosfera/` y prepara `docs/`.
-- La compilación no se ejecuta en GitHub: la conexión actual carece del permiso `workflow`. No basta con subir cambios del fuente; hay que regenerar `docs/` antes del commit.
+- Configuración necesaria: Settings → Pages → Build and deployment → Source → **GitHub Actions**. La conexión necesita permiso de Pages para activarlo por API; el propietario puede seleccionarlo directamente en GitHub.
+- También se puede lanzar desde Actions → Deploy GitHub Pages → Run workflow.
+- Comprobación local: `npm ci && npm test && npm run build:pages`.
+- Ya no es necesario regenerar ni actualizar `docs/`: esa carpeta conserva el primer despliegue preparado, pero el workflow publica directamente `dist/`.
+- `npm run publish:pages` se conserva como alternativa para preparar `docs/` manualmente; no es necesario en el flujo automático.
 - `npm run build` y `npm run standalone` conservan su comportamiento.
 - `planet-kernel.wasm` está versionado; no hace falta instalar el compilador nativo para publicar.
 - Los originales descargados no se versionan; `assets/planet-library/` contiene los mapas preparados necesarios para jugar y probar.
