@@ -30,3 +30,8 @@ test('worker snapshots preserve mass, names, satellite data and actual simulated
 test('historical impact events are not resent into worker jobs',()=>{
  const h=harness(),u=createPreset('nursery');u.impacts.push({id:1});h.client.tick(u,{now:0,active:true,orbitRate:1,evolutionRate:0});h.time(40);h.client.tick(u,{now:40,active:true,orbitRate:1,evolutionRate:0});assert.deepEqual(h.messages[0].universe.impacts,[]);assert.equal(u.impacts.length,1);
 });
+test('WASM initialization failure is explicit and never silently starts JavaScript physics',()=>{
+ const h=harness(),u=createPreset('solar');h.client.tick(u,{now:0,active:true,orbitRate:1,evolutionRate:0});h.time(40);h.client.tick(u,{now:40,active:true,orbitRate:1,evolutionRate:0});
+ const job=h.messages[0];h.reply({id:job.id,generation:job.generation,error:'WASM unavailable'});assert.equal(h.client.diagnostics().backend,'unavailable');assert.equal(h.client.diagnostics().queued,0);assert.equal(h.received.length,0);
+ h.time(80);assert.equal(h.client.tick(u,{now:80,active:true,orbitRate:1,evolutionRate:0}),false);assert.equal(h.messages.length,1);
+});

@@ -49,3 +49,30 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify published build and assets
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base=process.env.SITE_URL;
+          let ready=false,lastError;
+          for(let attempt=0;attempt<12;attempt++){
+            try{
+              const response=await fetch(new URL(`build.json?commit=${process.env.GITHUB_SHA}`,base),{signal:AbortSignal.timeout(10000)});
+              assert.ok(response.ok,`build.json: HTTP ${response.status}`);
+              const build=await response.json();
+              assert.equal(build.commit,process.env.GITHUB_SHA);
+              assert.equal(build.physics,'wasm-worker');
+              const page=await fetch(base,{signal:AbortSignal.timeout(10000)});
+              assert.ok(page.ok,`index: HTTP ${page.status}`);
+              const html=await page.text();
+              const assets=[...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(m=>m[1]);
+              assert.ok(assets.length>=2,'Missing JS/CSS assets');
+              for(const asset of assets){const r=await fetch(new URL(asset,base),{signal:AbortSignal.timeout(10000)});assert.ok(r.ok,`${asset}: HTTP ${r.status}`);}
+              console.log(`Published ${build.version}, WASM backend and JS/CSS verified at ${base}`);
+              ready=true;break;
+            }catch(error){lastError=error;await new Promise(r=>setTimeout(r,5000));}
+          }
+          if(!ready)throw lastError;
+          JS

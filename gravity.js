@@ -4,6 +4,11 @@ import {groupMassEarth} from './orbital-math.js';
 import {EARTHS_PER_SUN,starBase,stellarState,stellarMass,TYPES,radiusEarth,stellarRadiusAU,absorbBodiesInStar} from './simulation.js';
 export const G=4*Math.PI*Math.PI;
 const EARTH_AU=4.26352e-5;
+let defaultKernel=null;
+// Browser worker installs WASM before accepting a job. null is the explicit JS
+// reference for tests/benchmarks, not an automatic runtime fallback.
+export function setDefaultGravityKernel(kernel){defaultKernel=kernel;}
+
 export function keplerState(b,years,mass){
  const e=b.e||0,M=(b.phase||0)+Math.sqrt(G*mass/b.a**3)*years;let E=M%(2*Math.PI);
  for(let k=0;k<8;k++)E-=(E-e*Math.sin(E)-M%(2*Math.PI))/(1-e*Math.cos(E));
@@ -59,7 +64,8 @@ function resolveContacts(u,items,pairs){
 }
 // Exact reciprocal forces (no distant-body approximation). A finite time budget
 // slows orbital time instead of using larger, less accurate integration steps.
-export function advanceGravity(u,years,maxSteps=180,{budgetMs=Infinity}={}){
+export function advanceGravity(u,years,maxSteps=180,{budgetMs=Infinity,kernel=defaultKernel}={}){
+ if(kernel)return advanceWasmGravity(u,years,maxSteps,budgetMs,kernel);
  if(!Number.isFinite(years)||years<=0)return 0;ensureMotion(u);absorbBodiesInStar(u);const start=performance.now();let advanced=0,steps=0,items=entries(u);
  let acceleration=new Float64Array(items.length*3),nextAcceleration=new Float64Array(items.length*3),pass=forcePass(items,acceleration);
  while(advanced<years-1e-12&&steps<maxSteps){
@@ -71,7 +77,22 @@ export function advanceGravity(u,years,maxSteps=180,{budgetMs=Infinity}={}){
   const swap=acceleration;acceleration=nextAcceleration;nextAcceleration=swap;
   advanced+=h;steps++;if(performance.now()-start>=budgetMs)break;
  }
- u.orbitYears=(u.orbitYears||0)+advanced;u.lastPhysicsMs=performance.now()-start;u.lastPhysicsSteps=steps;return advanced;
+ u.orbitYears=(u.orbitYears||0)+advanced;u.lastPhysicsMs=performance.now()-start;u.lastPhysicsSteps=steps;u.lastGravityBackend='javascript-reference';return advanced;
+}
+function advanceWasmGravity(u,years,maxSteps,budgetMs,kernel){
+ if(!Number.isFinite(years)||years<=0)return 0;
+ ensureMotion(u);absorbBodiesInStar(u);const start=performance.now();
+ let advanced=0,steps=0,items=entries(u);kernel.load(items);let pass=kernel.force(items.length);
+ while(advanced<years-1e-12&&steps<maxSteps){
+  const h=Math.min(years-advanced,pass.limit);kernel.drift(items.length,h);pass=kernel.force(items.length);
+  if(pass.contacts.length){
+   kernel.store(items);
+   if(resolveContacts(u,items,pass.contacts)){items=entries(u);kernel.load(items);pass=kernel.force(items.length);}
+  }
+  kernel.kick(items.length,h);advanced+=h;steps++;
+  if(performance.now()-start>=budgetMs)break;
+ }
+ kernel.store(items);u.orbitYears=(u.orbitYears||0)+advanced;u.lastPhysicsMs=performance.now()-start;u.lastPhysicsSteps=steps;u.lastGravityBackend='wasm';return advanced;
 }
 export function orbitalElements(body,u){
  const s=body.motion,o=u.starMotion;if(!s||!o)return null;

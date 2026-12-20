@@ -10,7 +10,7 @@ try{
  const snap=()=>page.evaluate(()=>window.biosfera.snapshot());
  const preset=async id=>{await page.locator('#presets').click();await page.locator(`[data-preset=${id}]`).click();};
  await preset('encounter');await page.waitForFunction(()=>window.biosfera.performance().physics.completed>3,{},{timeout:20000});
- let u=await snap();assert.equal(u.physics.backend,'worker');assert.ok(page.workers().length>=1);
+ let u=await snap();assert.equal(u.physics.backend,'wasm-worker');assert.ok(page.workers().length>=1);
  const id=u.bodies.find(b=>b.name==='Viajero').id,initial=u.orbits.find(b=>b.id===id).e;
  await page.waitForFunction(({id,initial})=>{const b=window.biosfera.snapshot().orbits.find(b=>b.id===id);return b&&Math.abs(b.e-initial)>.002;},{id,initial},{timeout:10000});
  // Deliberately pause with a job possibly in flight. Its result must not apply.
@@ -29,7 +29,8 @@ try{
  const start=performance.now();await page.locator('#physics-profile').selectOption('eco');const inputMs=performance.now()-start;await page.waitForTimeout(250);assert.equal((await snap()).physics.profile,'eco');
  const pauseStart=performance.now();await page.locator('#pause').click();const pauseInputMs=performance.now()-pauseStart;assert.ok(inputMs<2000&&pauseInputMs<2000);
  u=await snap();await page.waitForTimeout(250);assert.equal((await snap()).orbitYears,u.orbitYears);assert.equal(u.bodies.length,216);
- const frameSamples=samples.at(-1).render.samples.slice().sort((a,b)=>a-b),results={bodies:216,physicsBackend:u.physics.backend,completedJobs:samples.at(-1).physics.completed-samples[0].physics.completed,renderFrames:samples.at(-1).render.frames-samples[0].render.frames,observedMaxQueue:Math.max(...samples.map(s=>s.physics.queued)),medianMainFrameMs:frameSamples[Math.floor(frameSamples.length/2)],p95MainFrameMs:frameSamples[Math.floor(frameSamples.length*.95)],meanWorkerComputeMs:samples.reduce((n,s)=>n+s.physics.computeMs,0)/samples.length,inputMs,pauseInputMs};
- writeFileSync('tests/browser-performance-results.json',JSON.stringify(results,null,2)+'\n');await page.screenshot({path:'tests/performance-v05.png'});
+ const mean=key=>samples.reduce((n,s)=>n+(s.physics[key]||0),0)/samples.length;
+ const frameSamples=samples.at(-1).render.samples.slice().sort((a,b)=>a-b),results={bodies:216,physicsBackend:u.physics.backend,kernelMemoryBytes:u.physics.kernelBytes,gravityMs:mean('gravityMs'),evolutionMs:mean('evolutionMs'),restoreMs:mean('restoreMs'),graphics:samples.at(-1).graphics,completedJobs:samples.at(-1).physics.completed-samples[0].physics.completed,renderFrames:samples.at(-1).render.frames-samples[0].render.frames,observedMaxQueue:Math.max(...samples.map(s=>s.physics.queued)),medianMainFrameMs:frameSamples[Math.floor(frameSamples.length/2)],p95MainFrameMs:frameSamples[Math.floor(frameSamples.length*.95)],meanWorkerComputeMs:samples.reduce((n,s)=>n+s.physics.computeMs,0)/samples.length,inputMs,pauseInputMs};
+ writeFileSync('tests/browser-wasm-performance-results.json',JSON.stringify(results,null,2)+'\n');await page.screenshot({path:'tests/performance-v05.png'});
  assert.deepEqual(errors,[]);console.log('PASS async physics: live perturbation, 216 bodies, bounded queue, pause, input edits, presets, persistence and no browser errors.');console.log(JSON.stringify(results));
 }finally{await browser.close();}

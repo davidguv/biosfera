@@ -47,6 +47,6 @@ the original authors' terms are asserted.
 BUILD TOOLING (not shipped to the browser)
 @lasm/emscripten-linux-x64 6.0.9-lasm.1 supplies Clang/wasm-ld for the optional
 native kernel build. LLVM is Apache-2.0 WITH LLVM-exception; toolchain notices
-and component licenses are in the package's licenses/ directory. The kernel
-uses -nostdlib and has no WASI/host imports. The game ships our compiled kernel,
+and component licenses are in the package's licenses/ directory. The planetary and gravity kernels
+use -nostdlib and has no WASI/host imports. The game ships our compiled kernel,
 not the native compiler archive or its system libraries.

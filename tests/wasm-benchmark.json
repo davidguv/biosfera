@@ -1,0 +1,36 @@
+{
+  "runtime": "v24.22.1",
+  "measuredAt": "2026-12-20T13:52:06.945Z",
+  "method": "60 measured samples after 20 warmups, alternating backends, same state, fixed simulated time, marshalling included; Node CPU only, not GPU/FPS",
+  "kernelFileBytes": 1787,
+  "kernelMemoryBytes": 8388608,
+  "results": [
+    {
+      "bodies": 8,
+      "substeps": 6,
+      "jsMedianMs": 0.0262,
+      "wasmMedianMs": 0.0136,
+      "speedup": 1.93,
+      "jsP95Ms": 0.1425,
+      "wasmP95Ms": 0.0507
+    },
+    {
+      "bodies": 64,
+      "substeps": 6,
+      "jsMedianMs": 0.373,
+      "wasmMedianMs": 0.147,
+      "speedup": 2.54,
+      "jsP95Ms": 0.4595,
+      "wasmP95Ms": 0.2431
+    },
+    {
+      "bodies": 216,
+      "substeps": 6,
+      "jsMedianMs": 4.1003,
+      "wasmMedianMs": 1.2726,
+      "speedup": 3.22,
+      "jsP95Ms": 4.5034,
+      "wasmP95Ms": 1.4313
+    }
+  ]
+}

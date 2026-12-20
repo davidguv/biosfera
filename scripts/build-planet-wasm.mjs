@@ -8,4 +8,5 @@ if(!existsSync(tool)){
  await pipeline(createReadStream(input),createZstdDecompress(),createWriteStream(new URL('.toolchain/tools.tar',root)));
  const tar=spawnSync('tar',['-xf',new URL('.toolchain/tools.tar',root).pathname,'-C',new URL('.toolchain/',root).pathname],{stdio:'inherit'});if(tar.status)process.exit(tar.status);
 }
-const result=spawnSync(tool.pathname,['--target=wasm32','-O3','-ffast-math','-nostdlib','-fno-builtin','-Wl,--no-entry','-Wl,--export-memory','-Wl,--initial-memory=262144','-Wl,--max-memory=201326592','-Wl,-z,stack-size=131072',new URL('native/planet-kernel.c',root).pathname,'-o',new URL('planet-kernel.wasm',root).pathname],{stdio:'inherit'});process.exit(result.status??1);
+const physics=process.argv.includes('--physics');
+const result=spawnSync(tool.pathname,['--target=wasm32','-O3',...(physics?['-ffp-contract=off']:['-ffast-math']),'-nostdlib','-fno-builtin','-Wl,--no-entry','-Wl,--export-memory',...(physics?['-Wl,--initial-memory=8388608','-Wl,--max-memory=8388608']:['-Wl,--initial-memory=262144','-Wl,--max-memory=201326592']),'-Wl,-z,stack-size=131072',new URL(physics?'native/gravity-kernel.c':'native/planet-kernel.c',root).pathname,'-o',new URL(physics?'gravity-kernel.wasm':'planet-kernel.wasm',root).pathname],{stdio:'inherit'});process.exit(result.status??1);

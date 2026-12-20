@@ -4,7 +4,7 @@ export const PHYSICS_PROFILES={balanced:{hz:30,budgetMs:8},eco:{hz:15,budgetMs:4
 const pos=(b,u)=>({x:b.motion.x-u.starMotion.x,y:b.motion.y-u.starMotion.y,z:b.motion.z-u.starMotion.z});
 export class AsyncPhysics {
  constructor({createWorker,onUpdate,onError=()=>{},profile='balanced',clock=()=>performance.now()}){
-  Object.assign(this,{createWorker,onUpdate,onError,profile,clock});this.generation=0;this.nextId=1;this.worker=null;this.pending=null;this.active=false;this.failed=false;this.lastDispatch=0;this.wallStart=null;this.from=new Map();this.to=new Map();this.lastReceipt=0;this.fromYears=null;this.toYears=null;this.duration=34;this.transition=0;this.stats={backend:'worker',submitted:0,completed:0,discarded:0,computeMs:0,submitMs:0,receiveMs:0};
+  Object.assign(this,{createWorker,onUpdate,onError,profile,clock});this.generation=0;this.nextId=1;this.worker=null;this.pending=null;this.active=false;this.failed=false;this.lastDispatch=0;this.wallStart=null;this.from=new Map();this.to=new Map();this.lastReceipt=0;this.fromYears=null;this.toYears=null;this.duration=34;this.transition=0;this.stats={backend:'initializing-wasm',kernelBytes:0,precision:'float64',submitted:0,completed:0,discarded:0,computeMs:0,submitMs:0,receiveMs:0};
  }
  invalidate(){this.generation++;this.from.clear();this.to.clear();this.fromYears=null;this.toYears=null;this.wallStart=this.clock();this.lastDispatch=0;}
  setProfile(profile){if(!PHYSICS_PROFILES[profile])return;this.profile=profile;this.invalidate();}
@@ -23,7 +23,7 @@ export class AsyncPhysics {
   if(!this.pending||data.id!==this.pending.id)return;this.pending=null;
   if(data.generation!==this.generation||!this.active){this.stats.discarded++;return;}
   if(data.error){this.fail(data.error);return;}const begin=this.clock();
-  if(this.onUpdate(data)!==false){this.capture(data.universe,begin);this.stats.completed++;this.stats.computeMs=data.computeMs;}
+  if(this.onUpdate(data)!==false){this.capture(data.universe,begin);this.stats.completed++;this.stats.computeMs=data.computeMs;this.stats.backend=data.backend||data.universe.lastGravityBackend||'unknown';this.stats.kernelBytes=data.kernelBytes||0;this.stats.gravityMs=data.gravityMs;this.stats.evolutionMs=data.evolutionMs;this.stats.restoreMs=data.restoreMs;}
   else this.stats.discarded++;this.stats.receiveMs=this.clock()-begin;
  }
  fail(error){this.worker?.terminate();this.worker=null;this.pending=null;this.failed=true;this.stats.backend='unavailable';this.onError(error);}

@@ -1,4 +1,4 @@
-# Biosfera · Alpha 0.9
+# Biosfera · Alpha 0.10
 
 Laboratorio astronómico 3D para navegador en español. Three.js + Vite; sin cuentas, pagos ni recursos gráficos remotos.
 
@@ -9,6 +9,7 @@ Web: **https://davidguv.github.io/biosfera/**
 Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias con `npm ci`, ejecuta las pruebas, compila para `/biosfera/` y despliega `dist/` en GitHub Pages.
 
 - GitHub Pages está configurado con **GitHub Actions** como fuente (Settings → Pages → Build and deployment). Cada publicación usa HTTPS en la URL indicada arriba.
+- Después del despliegue, el workflow comprueba por HTTP el commit publicado (`build.json`), el backend WASM y los recursos JS/CSS. No sustituye una prueba de renderizado WebGL.
 - También se puede lanzar desde Actions → Deploy GitHub Pages → Run workflow.
 - Comprobación local: `npm ci && npm test && npm run build:pages`.
 - Ya no es necesario regenerar ni actualizar `docs/`: esa carpeta conserva el primer despliegue preparado, pero el workflow publica directamente `dist/`.
@@ -21,6 +22,33 @@ Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias c
 ## Abrir y jugar
 
 Descomprime el ZIP y abre **JUGAR.html** con un navegador moderno y WebGL. Es autocontenido: no hace falta Node ni conexión a un CDN. El guardado local puede variar según la política del navegador con archivos locales.
+
+## WASM por defecto · 0.10
+
+Política del proyecto: el cálculo numérico costoso utiliza **WebAssembly dentro de workers**. La interfaz sigue en JavaScript y el dibujo en WebGL/Three.js; convertir el DOM o trasladar comandos gráficos a WASM no reduce por sí mismo el coste de GPU.
+
+- **Nuevo núcleo físico C / Float64:** fuerzas recíprocas N-cuerpos, límites temporales por caída libre y tránsito, detección de contactos y kick/drift de velocity-Verlet. Conserva los mismos pasos, unidades, radios, masas de lunas y reglas de conservación. No usa `fast-math`, importaciones WASI ni aproximaciones de cuerpos lejanos.
+- Empaquetado una vez por lote; posiciones, velocidades y aceleraciones permanecen en memoria lineal durante los subpasos. Solo se sincronizan con JavaScript al resolver un contacto o terminar el lote. Fusiones, química y evolución conservan sus reglas existentes en JS.
+- Instancia independiente dentro del worker, sin SharedArrayBuffer, hilos WASM ni cabeceras COOP/COEP. Los binarios van embebidos en el bundle: compatible con GitHub Pages y `JUGAR.html`.
+- Backend de ejecución: `wasm-worker`, sin fallback automático a física JavaScript. Un fallo de compilación/inicio deja un aviso visible. El JS se conserva como referencia explícita para pruebas y comparaciones.
+- Núcleo de física: 1.787 bytes, arena fija de 8 MiB, capacidad de 1.024 entradas (estrellas incluidas), por encima del límite de cuerpos de la interfaz. Generación de superficies ya usaba su propio núcleo WASM, progresivo y cancelable; conserva sus límites de resolución y liberación del worker tras mapas grandes.
+- `window.biosfera.performance()` expone backend, memoria del núcleo, tiempos de restauración/gravedad/evolución, contadores gráficos y cola. Estos contadores no son una medida de tiempo GPU.
+- `npm test` precarga el núcleo real para **toda** la batería. `npm run test:reference` comprueba la referencia JS. Las pruebas diferenciales verifican todos los presets, contactos, absorción, precisión y presupuestos; también se comprueban conservación, pérdidas de masa estelar, guardados y química.
+- Recompilar física: `npm run build:physics`; superficies: `npm run build:generator`. Requiere Node 24 y el compilador opcional existente, o `WASM_CLANG` apuntando a Clang compatible. Ambos `.wasm` están versionados: los despliegues no necesitan recompilar C.
+
+### Mediciones reproducibles
+
+`npm run bench:wasm` alterna ambos motores sobre el mismo estado, 20 calentamientos y 60 muestras, seis subpasos y tiempo físico fijo. Incluye empaquetado/desempaquetado; sin presupuesto de pared que falsee la comparación. Resultados de esta máquina en `tests/wasm-benchmark.json`:
+
+| Cuerpos | JS (mediana) | WASM (mediana) | Aceleración |
+| --- | --- | --- | --- |
+| 8 | 0,0262 ms | 0,0136 ms | 1,93× |
+| 64 | 0,3730 ms | 0,1470 ms | 2,54× |
+| 216 | 4,1003 ms | 1,2726 ms | 3,22× |
+
+Son tiempos de **CPU del núcleo**, no FPS ni una promesa para cualquier dispositivo. El perfil Node previo concentra 182 muestras en `forcePass`, frente a 6 en `advanceGravity`: se migra el cálculo dominante, no indiscriminadamente toda la aplicación. La medición actual del generador ya WASM da 1.274 ms de CPU y 27.262.976 bytes de salida para un mapa 2048 px (`tests/generator-benchmark.json`), un trabajo puntual y progresivo frente a la gravedad recurrente. La generación de mapas de alta resolución y sus texturas siguen siendo costosas en CPU/memoria; WASM no elimina el coste de subirlas a la GPU. Los relojes físico/evolutivo, la calidad de mapas y la frecuencia de dibujo siguen separados. En saturación, el mismo presupuesto de CPU puede producir más tiempo físico avanzado: no se confunde una reducción de tiempo por subpaso con menor consumo total garantizado.
+
+Prueba Chromium local con WebGL por software y 216 cuerpos (`tests/browser-wasm-performance-results.json`): backend WASM, arena 8 MiB, cola máxima observada 0 (límite 1), frame principal mediano 1,5 ms y p95 9,5 ms; 848 texturas, 99.058 triángulos y 270 llamadas de dibujo. Son contadores/costes de esta prueba, no VRAM exacta ni FPS de una GPU real. Pruebas HTTP, móvil y `file://` verifican física WASM, superficies, guardado/carga y química sin errores.
 
 ## Química y habitabilidad · 0.9
 

@@ -1,0 +1,24 @@
+{
+  "bodies": 216,
+  "physicsBackend": "wasm-worker",
+  "kernelMemoryBytes": 8388608,
+  "gravityMs": 5.366666667784254,
+  "evolutionMs": 0.033333333830038704,
+  "restoreMs": 0.3999999991307656,
+  "graphics": {
+    "geometries": 56,
+    "textures": 848,
+    "drawCalls": 270,
+    "triangles": 99058,
+    "points": 4200,
+    "pixelRatio": 1
+  },
+  "completedJobs": 22,
+  "renderFrames": 22,
+  "observedMaxQueue": 0,
+  "medianMainFrameMs": 1.5,
+  "p95MainFrameMs": 9.5,
+  "meanWorkerComputeMs": 5.800000000745058,
+  "inputMs": 198.16992199999913,
+  "pauseInputMs": 611.2380029999986
+}

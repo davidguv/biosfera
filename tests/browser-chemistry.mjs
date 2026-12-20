@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
 const results=[];
 try{
- for(const url of ['http://127.0.0.1:5173/','file://'+process.cwd()+'/JUGAR.html']){
+ for(const url of [process.env.BIOSFERA_URL||'http://127.0.0.1:5173/','file://'+process.cwd()+'/JUGAR.html']){
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],sockets=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('websocket',s=>sockets.push(s.url()));
   if(url.startsWith('http'))await page.route('http://127.0.0.1:5173/**',async route=>{const u=new URL(route.request().url());u.search='';await route.continue({url:u.href});});
@@ -24,9 +24,9 @@ try{
   await page.locator('[data-inspect=follow]').click();await page.waitForFunction(()=>window.biosfera.snapshot().selectedTexture?.width>=512,{},{timeout:60000});
   assert.equal((await page.evaluate(()=>window.biosfera.snapshot())).selectedTexture.family,'Carbonáceo');
   await page.locator('#save').click();await page.locator('#load').click();s=await page.evaluate(()=>window.biosfera.snapshot());assert.deepEqual(s.bodies.find(b=>b.id===p.id).composition,{C:100});
-  await page.locator('#pause').click();await page.waitForFunction(()=>window.biosfera.performance().physics.completed>1,{},{timeout:20000});assert.ok(page.workers().length>=1);
+  await page.locator('#pause').click();await page.waitForFunction(()=>window.biosfera.performance().physics.completed>1,{},{timeout:20000});assert.ok(page.workers().length>=1);assert.equal((await page.evaluate(()=>window.biosfera.performance())).physics.backend,'wasm-worker');
   if(url.startsWith('http')){await page.screenshot({path:'tests/chemistry-desktop.png'});await page.setViewportSize({width:390,height:844});await page.locator('#matter-toggle').click();await page.screenshot({path:'tests/chemistry-mobile.png'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
-  assert.equal(sockets.length,0);assert.deepEqual(errors,[]);results.push({mode:url.startsWith('http')?'production HTTP with query stripping':'standalone file://',elements:118,controls:'validated',proceduralWorker:'Carbonáceo >=512px',physicsWorker:'active',saveLoad:'chemistry preserved',errors:0});await page.close();
+  assert.equal(sockets.length,0);assert.deepEqual(errors,[]);results.push({mode:url.startsWith('http')?'production HTTP with query stripping':'standalone file://',elements:118,controls:'validated',proceduralWorker:'Carbonáceo >=512px',physicsWorker:'wasm-worker',saveLoad:'chemistry preserved',errors:0});await page.close();
  }
  console.log(JSON.stringify(results,null,2));
 }finally{await browser.close();}

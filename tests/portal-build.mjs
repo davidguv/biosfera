@@ -11,7 +11,7 @@ try{
  assert.ok(await page.locator('#scene canvas').isVisible());assert.ok(await page.locator('#presets').isVisible());
  await page.locator('#presets').click();await page.locator('[data-preset=solar]').click();await page.locator('#body-search').fill('Tierra');await page.locator('#body-list [data-body]').click();await page.locator('[data-inspect=follow]').click();
  await page.waitForFunction(()=>window.biosfera.snapshot().selectedTexture?.width===4096,{},{timeout:90000});await page.waitForTimeout(1000);
- const state=await page.evaluate(()=>window.biosfera.snapshot());assert.equal(state.bodies.length,8);assert.ok(state.orbitYears>0);assert.ok(page.workers().length>=1);assert.equal(state.physics.backend,'worker');
+ const state=await page.evaluate(()=>window.biosfera.snapshot());assert.equal(state.bodies.length,8);assert.ok(state.orbitYears>0);assert.ok(page.workers().length>=1);assert.equal(state.physics.backend,'wasm-worker');
  const mass=state.mass,moons=state.moons.length,jobs=state.physics.completed;await page.locator('[data-inspect=moon]').click();await page.waitForFunction(j=>window.biosfera.performance().physics.completed>j+2,jobs,{timeout:10000});const updated=await page.evaluate(()=>window.biosfera.snapshot());assert.equal(updated.moons.length,moons+1);assert.ok(Math.abs(updated.mass-mass)<1e-8);
  assert.equal(sockets.length,0);assert.ok(!requests.some(url=>url.includes('?worker')||url.includes('/@vite/')));assert.deepEqual(errors,[]);
  await page.screenshot({path:'tests/portal-production.png'});console.log('PASS portal production: query stripping tolerated, WebGL scene/CSS/4K worker/gravity loaded, no HMR or WebSocket, no browser errors.');

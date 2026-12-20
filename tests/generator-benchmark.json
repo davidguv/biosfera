@@ -5,20 +5,20 @@
   "results": [
     {
       "width": 128,
-      "cpuMs": 17.86,
-      "wallMs": 24.92,
+      "cpuMs": 11.63,
+      "wallMs": 18.13,
       "bytes": 131072
     },
     {
       "width": 512,
-      "cpuMs": 147.39,
-      "wallMs": 246.8,
+      "cpuMs": 126.67,
+      "wallMs": 215.51,
       "bytes": 2097152
     },
     {
       "width": 2048,
-      "cpuMs": 1424.47,
-      "wallMs": 2248.47,
+      "cpuMs": 1273.99,
+      "wallMs": 2031.46,
       "bytes": 27262976
     }
   ]

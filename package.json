@@ -1,17 +1,20 @@
 {
   "name": "biosfera",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "test": "node --test tests/*.test.js",
+    "test": "node --import ./tests/enable-wasm.mjs --test tests/*.test.js",
     "standalone": "vite build && node scripts/standalone.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "build:generator": "node scripts/build-planet-wasm.mjs",
     "build:pages": "vite build --base=/biosfera/ && node scripts/pages-notices.mjs",
-    "publish:pages": "npm test && npm run build:pages && node scripts/stage-pages.mjs"
+    "publish:pages": "npm test && npm run build:pages && node scripts/stage-pages.mjs",
+    "test:reference": "node --test tests/*.test.js",
+    "build:physics": "node scripts/build-planet-wasm.mjs --physics",
+    "bench:wasm": "node scripts/benchmark-wasm.mjs"
   },
   "dependencies": {
     "three": "^0.182.0"
