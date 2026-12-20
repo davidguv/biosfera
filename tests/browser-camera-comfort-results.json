@@ -1,6 +1,6 @@
 {
-  "samples": 416,
-  "actualPeakPanDegreesPerSecond": 0.6449653326143777,
+  "samples": 362,
+  "actualPeakPanDegreesPerSecond": 0.5088477444860479,
   "verticalMotionObserved": true,
   "fixedViewExact": true,
   "slowResume": true,

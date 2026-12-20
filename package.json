@@ -1,6 +1,6 @@
 {
   "name": "biosfera",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,8 @@
     "test:reference": "node --test tests/*.test.js",
     "build:physics": "node scripts/build-planet-wasm.mjs --physics",
     "bench:wasm": "node scripts/benchmark-wasm.mjs",
-    "bench:camera": "node scripts/benchmark-camera.mjs"
+    "bench:camera": "node scripts/benchmark-camera.mjs",
+    "build:space": "node scripts/build-planet-wasm.mjs --sky && node scripts/build-space.mjs"
   },
   "dependencies": {
     "three": "^0.182.0"

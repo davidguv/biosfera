@@ -1,0 +1,31 @@
+{
+  "solarRadiusRatios": "all eight match physical radii",
+  "background": {
+    "backend": "prebaked-wasm",
+    "loaded": true,
+    "animated": false,
+    "nebulae": true,
+    "galaxies": 5,
+    "width": 2048,
+    "height": 1024,
+    "textureBytes": 8388608,
+    "stars": 3944
+  },
+  "cinematicPeakPan": 1.4384651992167468,
+  "shotStyles": [
+    "Tres cuartos",
+    "Rasante",
+    "Desde abajo",
+    "Cenital oblicuo",
+    "Contraluz",
+    "Detalle lateral",
+    "Ascenso",
+    "Descenso",
+    "Panorámica"
+  ],
+  "nextShotNoTeleport": true,
+  "fixedView": true,
+  "mobile": true,
+  "standaloneSky": true,
+  "errors": 0
+}

@@ -2,8 +2,8 @@
 // oscillation, FOV animation, banking, or positional/aim snaps.
 const PI=Math.PI,DEG=PI/180,TAU=PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),norm=v=>Math.hypot(...v),sub=(a,b)=>a.map((v,i)=>v-b[i]);
-const profiles={slow:{pan:.9,travel:.4,vertical:.35,dolly:.018,settle:12,timeout:100},gentle:{pan:1.6,travel:.7,vertical:.6,dolly:.03,settle:9,timeout:75}};
-export const CAMERA_PROFILES=Object.freeze({slow:Object.freeze({...profiles.slow}),gentle:Object.freeze({...profiles.gentle})});
+const profiles={cinematic:{pan:2.8,travel:1.6,vertical:1.2,dolly:.065,settle:3,timeout:32},slow:{pan:.9,travel:.4,vertical:.35,dolly:.018,settle:12,timeout:100},gentle:{pan:1.6,travel:.7,vertical:.6,dolly:.03,settle:9,timeout:75}};
+export const CAMERA_PROFILES=Object.freeze({cinematic:Object.freeze({...profiles.cinematic}),slow:Object.freeze({...profiles.slow}),gentle:Object.freeze({...profiles.gentle})});
 const axis=value=>({value,velocity:0,acceleration:0});
 const nearAngle=(value,reference)=>reference+((value-reference+PI)%TAU+TAU)%TAU-PI;
 const spherical=p=>({radius:Math.max(norm(p),1e-8),azimuth:Math.atan2(p[0],p[2]),elevation:Math.atan2(p[1],Math.hypot(p[0],p[2]))});
@@ -18,8 +18,8 @@ function integrate(a,goal,dt,speed,angular=false){
 }
 const angleBetween=(a,b)=>{const A=norm(a),B=norm(b);return A&&B?Math.acos(clamp(a.reduce((s,v,i)=>s+v*b[i],0)/(A*B),-1,1)):0;};
 export class CinematicCamera {
- constructor({reducedMotion=false,comfort=reducedMotion?'fixed':'slow',shotSeconds=45}={}){
-  this.reducedMotion=reducedMotion;this.comfort=['slow','gentle','fixed'].includes(comfort)?comfort:'slow';this.shotSeconds=shotSeconds;this.enabled=false;this.shot=0;this.subjectId=null;this.elapsed=0;this.time=0;
+ constructor({reducedMotion=false,comfort=reducedMotion?'fixed':'cinematic',shotSeconds=18}={}){
+  this.reducedMotion=reducedMotion;this.comfort=['cinematic','slow','gentle','fixed'].includes(comfort)?comfort:'cinematic';this.shotSeconds=shotSeconds;this.enabled=false;this.shot=0;this.subjectId=null;this.elapsed=0;this.time=0;
  }
  start(position,target){
   this.position=[...position];this.target=[...target];this.enabled=true;this.time=0;this.elapsed=0;this.shot=0;this.subjectId=null;this.plan=null;this.hold=0;this.visited=new Set();this.history=new Map();
@@ -27,14 +27,15 @@ export class CinematicCamera {
   this.axes={radius:axis(Math.log(p.radius)),azimuth:axis(p.azimuth),elevation:axis(p.elevation),yaw:axis(Math.atan2(delta[0],delta[2])),pitch:axis(Math.asin(clamp(delta[1]/distance,-1,1))),distance:axis(Math.log(distance))};
  }
  setComfort(comfort){
-  if(!['slow','gentle','fixed'].includes(comfort))return;this.comfort=comfort;
+  if(!['cinematic','slow','gentle','fixed'].includes(comfort))return;this.comfort=comfort;
   if(comfort==='fixed'&&this.axes)for(const a of Object.values(this.axes)){a.velocity=0;a.acceleration=0;}
  }
+ nextShot(){if(!this.enabled||this.comfort==='fixed')return;this.shot++;this.plan=null;this.elapsed=0;this.hold=0;}
  stop(){this.enabled=false;}
- limits(){const p=profiles[this.comfort]||profiles.slow,factor=this.comfort==='fixed'?0:this.reducedMotion?.6:1;return {...p,pan:p.pan*factor,travel:p.travel*factor,vertical:p.vertical*factor,dolly:p.dolly*factor};}
+ limits(){const p=profiles[this.comfort]||profiles.cinematic,factor=this.comfort==='fixed'?0:this.reducedMotion?.6:1;return {...p,pan:p.pan*factor,travel:p.travel*factor,vertical:p.vertical*factor,dolly:p.dolly*factor};}
  makePlan(subjects,extent,starRadius){
-  const p=this.limits(),overview=this.shot>0&&this.shot%4===0;
-  const shots=[{label:'Lateral',elevation:4},{label:'Rasante',elevation:-10},{label:'Elevado',elevation:20}],style=shots[this.shot%shots.length];
+  const p=this.limits();
+  const shots=[{label:'Tres cuartos',elevation:16,side:.8,radial:-.6,distance:11},{label:'Rasante',elevation:2,side:-.95,radial:-.25,distance:10},{label:'Desde abajo',elevation:-22,side:.6,radial:-.8,distance:12},{label:'Cenital oblicuo',elevation:42,side:-.65,radial:-.76,distance:14},{label:'Contraluz',elevation:8,side:.6,radial:.8,distance:13},{label:'Detalle lateral',elevation:5,side:-.8,radial:-.6,distance:7},{label:'Ascenso',elevation:28,side:.95,radial:.3,distance:12},{label:'Descenso',elevation:-12,side:-.5,radial:-.86,distance:10}],cycle=shots.length+1,overview=this.shot%cycle===shots.length,style=shots[(this.shot-Math.floor(this.shot/cycle))%shots.length];
   const describe=subject=>{
    const s=subject.position,r=Math.max(norm(s),1),horizontal=Math.hypot(s[0],s[2])||1,radial=[s[0]/horizontal,0,s[2]/horizontal],tangent=[radial[2],0,-radial[0]],speed=this.history.get(subject.id)?.speed||0;
    const wide=speed/r>p.pan*DEG*.8;let point,focus;
@@ -44,8 +45,8 @@ export class CinematicCamera {
     const radius=Math.max(r*3.1,subject.radius*18,starRadius*2),azimuth=this.axes.azimuth.value+(this.shot%2?-.12:.12),elevation=style.elevation*DEG;
     point=[radius*Math.cos(elevation)*Math.sin(azimuth),radius*Math.sin(elevation),radius*Math.cos(elevation)*Math.cos(azimuth)];focus=[0,0,0];
    }else{
-    const distance=Math.max(subject.radius*14,r*.24,extent*.035,.35);
-    point=s.map((v,i)=>v-radial[i]*distance*.6+tangent[i]*distance*.8);point[1]=s[1]+Math.sin(style.elevation*DEG)*distance;focus=[...s];
+    const distance=this.comfort==='cinematic'?Math.max(subject.radius*style.distance,r*.03,style.label==='Detalle lateral'?.1:.25):Math.max(subject.radius*style.distance,r*.24,extent*.035,.35);
+    point=s.map((v,i)=>v+(radial[i]*style.radial+tangent[i]*style.side)*distance*Math.cos(style.elevation*DEG));point[1]=s[1]+Math.sin(style.elevation*DEG)*distance;focus=[...s];
    }
    return {point,focus,wide};
   };
@@ -91,7 +92,8 @@ export class CinematicCamera {
   this.target=this.position.map((v,i)=>v+direction[i]*look);
   const arrived=Math.abs(a.radius.value-Math.log(plan.radius))<.035&&Math.abs(nearAngle(plan.azimuth,a.azimuth.value)-a.azimuth.value)<2*DEG&&Math.abs(a.elevation.value-plan.elevation)<1.5*DEG&&angleBetween(direction,aim)<4*DEG;
   this.hold=arrived?this.hold+dt:0;
-  if((this.elapsed>=this.shotSeconds&&this.hold>=limits.settle)||this.elapsed>=Math.max(this.shotSeconds*2,limits.timeout)){this.shot++;this.makePlan(subjects,extent,starRadius);}
+  const minimum=this.comfort==='cinematic'?this.shotSeconds:Math.max(45,this.shotSeconds);
+  if((this.elapsed>=minimum&&this.hold>=limits.settle)||this.elapsed>=Math.max(minimum,limits.timeout)){this.shot++;this.makePlan(subjects,extent,starRadius);}
   return this.output();
  }
  output(){return {position:[...this.position],target:[...this.target],subjectId:this.subjectId,name:this.comfort==='fixed'?'Vista fija':this.plan?.label||'Preparando plano suave',shot:this.shot,elapsed:this.time,comfort:this.comfort,style:this.plan?.style||'Panorámica',limits:this.limits(),elevation:this.axes.elevation.value/DEG};}

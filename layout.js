@@ -17,7 +17,13 @@ export function orbitClearance(body,bodies,starMass=1,context=null){
  }
  return Math.max(.02,gap);
 }
+// A single scale factor preserves ALL Solar-System planet radius ratios.
+export function solarRadiusFactor(bodies,moons,starMass=1,context=null){
+ const group=bodies.filter(b=>b.solarSystemBody||(b.referenceTexture&&['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune'].includes(b.referenceTexture)));
+ return group.length?Math.min(.08,...group.map(b=>orbitClearance(b,bodies,starMass,context)*(moons.some(m=>m.parentId===b.id)?.12:.22)/radiusEarth(b))):.08;
+}
 export function displayRadius(body,bodies,moons,starMass=1,context=null){
+ if(body.solarSystemBody||(body.referenceTexture&&['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune'].includes(body.referenceTexture)))return radiusEarth(body)*solarRadiusFactor(bodies,moons,starMass,context);
  const base=body.kind==='planet'?Math.min(1.6,.24+.27*Math.pow(radiusEarth(body),.65)):.065+Math.cbrt(body.mass)*.45;
  const hasMoons=moons.some(m=>m.parentId===body.id);
  return Math.min(base,orbitClearance(body,bodies,starMass,context)*(hasMoons?.12:.22));

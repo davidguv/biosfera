@@ -1,4 +1,4 @@
-# Biosfera · Alpha 0.12
+# Biosfera · Alpha 0.13
 
 Laboratorio astronómico 3D para navegador en español. Three.js + Vite; sin cuentas, pagos ni recursos gráficos remotos.
 
@@ -23,7 +23,33 @@ Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias c
 
 Descomprime el ZIP y abre **JUGAR.html** con un navegador moderno y WebGL. Es autocontenido: no hace falta Node ni conexión a un CDN. El guardado local puede variar según la política del navegador con archivos locales.
 
-## Cámara cinematográfica de confort · 0.12
+## Espacio profundo, proporciones solares y Auto variado · 0.13
+
+### Fondo espacial
+
+Un fondo artístico de nebulosas tenues y cinco galaxias lejanas, acompañado por 3.944 estrellas y pequeños grupos. Colores y contraste bajos: la estrella central, los planetas y la interfaz siguen siendo protagonistas. No pretende ser un catálogo ni representar sistemas planetarios resueltos a simple vista.
+
+La imagen esférica sin costuras se genera **fuera del navegador con WASM**, desde `native/space-kernel.c`, y se distribuye como WebP local de ~11 KiB. `npm run build:space` permite regenerarla con el compilador opcional existente y Pillow. El navegador solo carga la textura 2048×1024 (8 MiB RGBA base, más mipmaps); no genera ruido por fotograma. El fondo no usa niebla ni animación, centelleo o deriva propios; acompaña solo la rotación de mirada y se centra en la cámara para evitar paralaje de traslación. No añade cuerpos a la física. Diagnóstico en `window.biosfera.performance().background`.
+
+### Tamaños del Sistema Solar
+
+El error anterior era **visual**: cada planeta recibía una escala distinta y un recorte independiente según el espacio orbital y sus lunas. Eso podía hacer Mercurio/Marte mayores que Tierra y casi igualar los cuatro gigantes.
+
+Ahora los ocho planetas comparten **un único factor de radio visual**. Respecto a Tierra: Mercurio 0,383; Venus 0,949; Marte 0,532; Júpiter 11,21; Saturno 9,45; Urano 4,01; Neptuno 3,88. Son los radios nominales redondeados del modelo, coherentes con las [fichas planetarias NASA](https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Los anillos de Saturno no son su radio planetario.
+
+Las **distancias siguen comprimidas**, las separaciones lunares se amplían para legibilidad y el **Sol sigue a escala ilustrativa**: no se afirma una única escala física global. La perspectiva y el zoom cambian el tamaño aparente. Las pruebas comparan también las escalas reales de las mallas, no solo los datos de las fichas. Ninguna masa, fuerza o período orbital cambia.
+
+### Auto con más ritmo y variedad
+
+**Cinemático · ágil** es el valor inicial cuando no hay una preferencia guardada. Acelera la traslación y la variación de altura, con giro de mirada limitado a 2,8°/s, aceleración acotada y cambios de plano cada ~18–32 s sin acelerar para cumplir un plazo. No recupera los giros extremos ni hereda velocidades planetarias. Se mantienen **Suave**, **Muy suave** y **Vista fija**; movimiento reducido sigue proponiendo Vista fija.
+
+Ocho encuadres alternados: **Tres cuartos, Rasante, Desde abajo, Cenital oblicuo, Contraluz, Detalle lateral, Ascenso y Descenso**, además de panorámicas. Cambian lado, iluminación, altura y distancia, no solo la velocidad. **Siguiente plano** propone otra toma conservando la pose y los límites de movimiento.
+
+Si tenías guardado Muy suave/Vista fija en 0.12, se respeta tu elección: selecciona **Cámara → Cinemático · ágil** para probar el nuevo ritmo. La física y los relojes siguen independientes de la cámara.
+
+**Verificación 0.13:** 93 pruebas pasan con WASM y con la referencia JS. Incluyen proporciones solares comunes, generador de fondo esférico sin costuras, límites de cámara y los ocho planos. `tests/browser-v13.mjs` comprueba radios de las mallas, fondo cargado, todos los tipos de toma, cambio manual sin salto, móvil y fondo embebido en `file://`. Se mantienen la prueba de confort (Muy suave/Fija/movimiento reducido) y la de producción sin HMR.
+
+## Cámara cinematográfica de confort · 0.12 (histórico; ampliado en 0.13)
 
 Se sustituye el Auto de 0.11, no solo su duración. El anterior heredaba directamente la traslación orbital de los planetas y no limitaba el giro; además elevaba todos los traslados con un arco. Una curva suave de posición no implica una orientación cómoda.
 

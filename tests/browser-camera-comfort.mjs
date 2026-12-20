@@ -7,7 +7,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  const preset=async p=>{await p.locator('#presets').click();await p.locator('[data-preset=solar]').click();};
  await page.goto(process.env.BIOSFERA_URL||'http://127.0.0.1:5173/biosfera/');await page.waitForFunction(()=>window.biosfera);await preset(page);await page.locator('#pause').click();
- const initial=await page.evaluate(()=>window.biosfera.snapshot());assert.equal(await page.locator('#camera-comfort').inputValue(),'slow');await page.locator('#auto-camera').click();
+ const initial=await page.evaluate(()=>window.biosfera.snapshot());assert.equal(await page.locator('#camera-comfort').inputValue(),'cinematic');await page.locator('#camera-comfort').selectOption('slow');await page.locator('#auto-camera').click();
  const samples=await page.evaluate(()=>new Promise(resolve=>{const out=[];function collect(){const s=window.biosfera.snapshot();out.push({position:s.camera,target:s.target,time:s.cinema.elapsed,up:s.cameraUp,fov:s.cameraFov,elevation:s.cinema.elevation});if(s.cinema.elapsed<18)requestAnimationFrame(collect);else resolve(out);}requestAnimationFrame(collect);}));
  let peakPan=0;const forward=s=>{const d=s.target.map((x,j)=>x-s.position[j]),n=Math.hypot(...d);return d.map(x=>x/n);};
  for(let i=1;i<samples.length;i++){const a=samples[i-1],b=samples[i],dt=b.time-a.time;if(dt<=0)continue;const A=forward(a),B=forward(b),degrees=Math.acos(Math.max(-1,Math.min(1,A.reduce((s,v,j)=>s+v*B[j],0))))*180/Math.PI;peakPan=Math.max(peakPan,degrees/dt);}

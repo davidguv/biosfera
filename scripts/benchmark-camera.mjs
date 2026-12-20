@@ -2,7 +2,7 @@ import {writeFileSync} from 'node:fs';
 import {CinematicCamera} from '../cinematic-camera.js';
 const results=[];
 for(const fps of [30,60,120]){
- const d=new CinematicCamera();d.start([30,20,30],[0,0,0]);let previous,oldVelocity;const r={fps,comfort:'slow',seconds:120,peakAngularDegreesPerSecond:0,peakWorldSpeed:0,peakWorldAcceleration:0,minElevation:90,maxElevation:-90};
+ const d=new CinematicCamera({comfort:'slow'});d.start([30,20,30],[0,0,0]);let previous,oldVelocity;const r={fps,comfort:'slow',seconds:120,peakAngularDegreesPerSecond:0,peakWorldSpeed:0,peakWorldAcceleration:0,minElevation:90,maxElevation:-90};
  for(let i=0;i<fps*120;i++){
   const t=i/fps,subjects=[{id:1,name:'Interior',position:[8*Math.cos(t*2),0,8*Math.sin(t*2)],radius:.3},{id:2,name:'Exterior',position:[35*Math.cos(t*.15),0,35*Math.sin(t*.15)],radius:.5}],o=d.update(1/fps,{subjects,extent:40,starRadius:1.2}),dir=o.target.map((v,j)=>v-o.position[j]),length=Math.hypot(...dir),forward=dir.map(v=>v/length);
   r.minElevation=Math.min(r.minElevation,o.elevation);r.maxElevation=Math.max(r.maxElevation,o.elevation);
