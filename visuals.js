@@ -59,27 +59,4 @@ export const textureGenerationDiagnostics=proceduralDiagnostics;
 export const isSurfaceGeometry=isShared;
 export function disposeVisualGeometry(obj){obj.traverse(x=>{if(x.geometry&&!isShared(x.geometry))x.geometry.dispose();});}
 
-export class ImpactEffects {
- constructor(scene,glowMap){this.scene=scene;this.glowMap=glowMap;this.effects=[];this.enabled=false;this.context=null;this.lastSound=-Infinity;this.soundCount=0;this.total=0;this.shake=0;}
- async setAudio(enabled){if(enabled&&!this.context){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw new Error('Audio no disponible');this.context=new Audio();}if(enabled)await this.context.resume();this.enabled=enabled;return enabled;}
- async toggleAudio(){await this.setAudio(!this.enabled);if(this.enabled){this.lastSound=-Infinity;this.sound(.65);}return this.enabled;}
- sound(energy,pan=0){if(!this.enabled||!this.context||this.context.state!=='running')return;const now=this.context.currentTime;if(now-this.lastSound<.12)return;this.lastSound=now;this.soundCount++;const duration=.3+energy*.4,osc=this.context.createOscillator(),gain=this.context.createGain();osc.type='sine';osc.frequency.setValueAtTime(110+energy*60,now);osc.frequency.exponentialRampToValueAtTime(27,now+duration);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.24,now+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);const stereo=this.context.createStereoPanner();stereo.pan.value=Math.max(-1,Math.min(1,pan));osc.connect(gain);gain.connect(stereo);stereo.connect(this.context.destination);osc.start(now);osc.stop(now+duration);
- const buffer=this.context.createBuffer(1,Math.ceil(this.context.sampleRate*.2),this.context.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length)**3*.15;const noise=this.context.createBufferSource(),filter=this.context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=700;noise.buffer=buffer;noise.connect(filter);filter.connect(gain);noise.start(now);noise.stop(now+.2);
- }
- spawn(event,positionA,positionB,target,radius){if(this.effects.length>=12){if(!event.contact)return;this.dispose(this.effects.shift());}this.total++;const group=new THREE.Group(),color=event.kind==='fragment'?'#92bfff':'#ffb363';
- const sparks=[],vel=[];for(let i=0;i<44;i++){sparks.push(0,0,0);const v=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(1+Math.random()*3);vel.push(v);}
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(sparks,3));const points=new THREE.Points(geo,new THREE.PointsMaterial({map:this.glowMap,alphaTest:.02,color,size:.09+radius*.05,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending}));group.add(points);
- const flash=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glowMap,color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));group.add(flash);
- const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1,64),new THREE.MeshBasicMaterial({color,transparent:true,opacity:1,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;group.add(ring);group.position.copy(target);this.scene.add(group);
- const incoming=[positionA,positionB].map((p,i)=>{const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(Math.max(.09,radius*(i?.45:.65)),1),new THREE.MeshStandardMaterial({color:'#c7a68b',emissive:'#5c2411',emissiveIntensity:.7}));mesh.position.copy(p);this.scene.add(mesh);return {mesh,start:p.clone()};});
- const fx={group,flash,ring,points,vel,incoming,target:target.clone(),radius,t:0,approachDuration:event.contact?0:.65,hit:false,energy:Math.min(1,Math.log10(1+(event.a.mass+event.b.mass)*20)/2)};this.effects.push(fx);return fx;
- }
- update(dt,camera){this.shake*=Math.exp(-dt*10);for(const fx of [...this.effects]){fx.t+=dt;const approach=Math.min(1,fx.approachDuration?fx.t/fx.approachDuration:1);for(const inc of fx.incoming)inc.mesh.position.lerpVectors(inc.start,fx.target,approach*approach);if(approach<1){fx.group.visible=false;continue;}fx.group.visible=true;for(const inc of fx.incoming)inc.mesh.visible=false;
- if(!fx.hit){fx.hit=true;const p=fx.target.clone().project(camera);this.sound(fx.energy,p.x);this.shake=Math.max(this.shake,.03+fx.energy*.06);}
- const t=fx.t-fx.approachDuration,fade=Math.max(0,1-t/1.6);fx.flash.scale.setScalar((fx.radius*7+1)*Math.exp(-t*4));fx.flash.material.opacity=fade;fx.ring.scale.setScalar((.1+t*4)*(fx.radius+1));fx.ring.material.opacity=fade*.6;fx.points.material.opacity=fade;
- const attr=fx.points.geometry.attributes.position;for(let i=0;i<fx.vel.length;i++){const v=fx.vel[i];attr.setXYZ(i,v.x*t*(fx.radius+1),v.y*t*(fx.radius+1),v.z*t*(fx.radius+1));}attr.needsUpdate=true;
- if(t>1.6){this.dispose(fx);this.effects=this.effects.filter(x=>x!==fx);}}
- }
- dispose(fx){for(const obj of [fx.group,...fx.incoming.map(x=>x.mesh)]){this.scene.remove(obj);obj.traverse(x=>{x.geometry?.dispose();x.material?.dispose();});}}
- clear(){for(const fx of this.effects)this.dispose(fx);this.effects=[];this.shake=0;}
-}
+export {ImpactEffects} from './impact-effects.js';

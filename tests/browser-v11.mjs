@@ -8,6 +8,8 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await page.goto(process.env.BIOSFERA_URL||'http://127.0.0.1:5173/biosfera/');await page.waitForFunction(()=>window.biosfera);
  const snapshot=()=>page.evaluate(()=>window.biosfera.snapshot());
+ // Keep these encounter regressions in physical-contact mode despite the new demo default.
+ assert.equal((await snapshot()).expandedContacts,true);await page.locator('#expanded-contacts').click();
  const preset=async id=>{await page.locator('#presets').click();await page.locator(`[data-preset=${id}]`).click();};
  await preset('slingshot');let s=await snapshot(),traveller=s.bodies.find(b=>b.name==='Viajero');assert.ok(s.orbits.find(b=>b.id===traveller.id).bound);
  await page.waitForFunction(id=>window.biosfera.snapshot().orbits.find(b=>b.id===id)?.bound===false,traveller.id,{timeout:45000});s=await snapshot();assert.equal(s.expandedContacts,false);assert.equal(s.bodies.length,2);assert.ok(Math.abs(s.mass-s.input)<1e-8);assert.equal(s.physics.backend,'wasm-worker');

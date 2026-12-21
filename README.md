@@ -1,4 +1,4 @@
-# Biosfera · Alpha 0.13
+# Biosfera · Alpha 0.13.1
 
 Laboratorio astronómico 3D para navegador en español. Three.js + Vite; sin cuentas, pagos ni recursos gráficos remotos.
 
@@ -22,6 +22,13 @@ Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias c
 ## Abrir y jugar
 
 Descomprime el ZIP y abre **JUGAR.html** con un navegador moderno y WebGL. Es autocontenido: no hace falta Node ni conexión a un CDN. El guardado local puede variar según la política del navegador con archivos locales.
+
+## Impactos con partículas · 0.13.1
+
+- El juego arranca con **Impactos ampliados: sí**. El botón permite volver a contactos físicos. Los contactos ampliados usan radios visuales exagerados: son una demostración, no mayor precisión física, y no cambian la gravedad.
+- Three.js Points sustituye los anillos por 240–480 partículas incandescentes y 80 motas de polvo por impacto: eyección tridimensional direccional, velocidades variadas en el marco del remanente, tamaños proporcionales al cuerpo (también en vistas locales), enfriamiento, destello breve y disipación en 2,8 s.
+- Máximo 12 efectos simultáneos (6.720 partículas), sin texturas ni dependencias nuevas. Son efectos cosméticos, no cuerpos ni masa añadida al integrador WASM. El polvo se expande de forma artística: no se calcula hidrodinámica.
+- Pruebas: `tests/impact-effects.test.js` y `tests/browser-impacts.mjs`.
 
 ## Espacio profundo, proporciones solares y Auto variado · 0.13
 
@@ -85,7 +92,7 @@ En **Sistemas de ejemplo**:
 
 1. **Catapulta gravitatoria**: un mundo inicialmente ligado gana energía en un encuentro con un gigante y pasa a trayectoria de escape.
 2. **Satélite perturbado**: el paso de un gigante separa una luna de su planeta; continúa como cuerpo independiente.
-3. **Encuentro e impacto**: una aproximación menor produce contacto físico y fusión, sin activar Impactos ampliados.
+3. **Encuentro e impacto**: una aproximación menor produce contacto físico y fusión; desactiva Impactos ampliados para ensayar solo los radios físicos.
 
 Usan las mismas ecuaciones y reglas del juego; solo se eligen condiciones iniciales. Se encuadran de cerca, con zoom suave de seguimiento, radios físicos en la vista local y 0,002 años/s para observar el encuentro. Así no se confunde el radio visual gigante de la vista general con un contacto físico. No son efemérides ni una simulación de sistemas reales.
 
@@ -143,7 +150,7 @@ Prueba Chromium local con WebGL por software y 216 cuerpos (`tests/browser-wasm-
 
 - **Masa gravitatoria actual, no inicial.** La masa de nacimiento solo gobierna la trayectoria evolutiva aproximada. El integrador, los elementos orbitales, períodos e intervalos de Hill usan la masa actual; las absorciones incorporan también la masa de planeta y lunas. El radio por sí solo no aumenta ni reduce la gravedad exterior a igual masa/distancia.
 - **Vientos lentos y eyección rápida distintos.** Masa, luminosidad y radio evolucionan suavemente durante la fase gigante; el remanente no mantiene la gravedad de su progenitor. En órbitas ligadas dominadas por una estrella, el operador secular adiabático conserva aproximadamente a × (Mestrella + Mcuerpo) y la excentricidad, sin reiniciar fases. Evita comprimir millones de años de viento en un único impulso del reloj orbital. La eyección rápida de una supernova sí puede liberar planetas; no se añade una patada artificial a sus velocidades.
-- **No fusiones remotas.** Los cuerpos ya resueltos con posición/velocidad no se fusionan por compartir un semieje próximo. Solo por contacto físico, salvo la demostración opcional Impactos ampliados. Las nubes siguen condensándose con tasas ilustrativas. El antiguo mecanismo de acreción estadística solo queda para cuerpos todavía no inicializados dinámicamente.
+- **No fusiones remotas.** Los cuerpos ya resueltos con posición/velocidad no se fusionan por compartir un semieje próximo. Solo por contacto físico, salvo la demostración Impactos ampliados (activada al arrancar desde 0.13.1). Las nubes siguen condensándose con tasas ilustrativas. El antiguo mecanismo de acreción estadística solo queda para cuerpos todavía no inicializados dinámicamente.
 - **Conservación.** Las fusiones y absorciones ponderan el momento por masa de planeta y sus lunas; los volúmenes de sólidos se suman. La materia absorbida se registra en la estrella, no como materia desaparecida. El balance contabiliza por separado materia añadida, materia dispersada, masa estelar expulsada y masa incorporada. La energía cinética no se conserva en choques perfectamente inelásticos. El reservorio dispersado no se integra como partículas; no es un sistema cerrado para energía/momento.
 - **Compañeras activas.** Las estrellas compañeras participan en la misma integración recíproca; se dibujan sus posiciones integradas, no círculos decorativos. Alfa Centauri parte de una configuración jerárquica esquemática (A/B local y Próxima lejana), no efemérides precisas. No se calcula su aportación térmica a planetas.
 - **Nuevo experimento:** Sistemas de ejemplo → Evolución y pérdida de masa. Una estrella solar entra en fase gigante con dos planetas exteriores; velocidad inicial 100 Ma/s. Ficha estelar muestra masa gravitatoria, masa expulsada y radio físico. Evolución pausa el reloj estelar y la condensación, no la gravedad.
@@ -191,7 +198,7 @@ Prueba Chromium local con WebGL por software y 216 cuerpos (`tests/browser-wasm-
 - **Trayectorias variables:** líneas de órbitas osculantes calculadas desde posición y velocidad actuales; pueden cambiar o convertirse en trayectorias de escape. La ficha muestra velocidad, excentricidad y semieje actual. Las líneas no son predicciones N-cuerpos a largo plazo.
 - **Dos relojes:** el selector Órbitas controla años orbitales por segundo. El reloj muestra el tiempo realmente integrado; si se alcanza el presupuesto de pasos se ralentiza, no se salta tiempo. La barra Ma/s sigue controlando procesos evolutivos estadísticos, no millones de años de integración gravitatoria.
 - **Probar perturbaciones:** abre Encuentro gravitatorio y selecciona Viajero. Compara su excentricidad y trayectoria al pasar junto al gigante Atlas. El escenario es ficticio, preparado para demostrar la perturbación. También se puede añadir un Cuerpo planetario individual con hasta 300 M⊕. En observación sigue habiendo gravedad; Evolución activa/desactiva el reloj estelar y los procesos de materia.
-- **Contactos físicos por defecto:** radios físicos estimados para estrella y sólidos. Impactos ampliados activa contactos con mallas de tamaño exagerado solo como demostración. Desde 0.8 ningún sólido ya resuelto dinámicamente se fusiona por el mecanismo estadístico. La fusión dinámica combina masa, posición y velocidad; no se modela hidrodinámica de impactos.
+- **Contactos físicos y ampliados:** radios físicos estimados para estrella y sólidos. Desde 0.13.1 Impactos ampliados arranca activado y usa mallas de tamaño exagerado solo como demostración; desactívalo para los contactos físicos. Desde 0.8 ningún sólido ya resuelto dinámicamente se fusiona por el mecanismo estadístico. La fusión dinámica combina masa, posición y velocidad; no se modela hidrodinámica de impactos.
 - **Texturas HD:** mapas esféricos deterministas generados con ruido simplex, color de hasta 4096×2048 al seguir un cuerpo (2048×1024 en móviles), relieve y rugosidad separados, cráteres con cuenca y borde, costas, hielo, lava emisiva y bandas turbulentas. Nubes independientes y anillos de alta frecuencia. También se texturizan cuerpos menores. Son superficies artísticas, no mapas reales del Sistema Solar.
 - **Carga progresiva:** vista general en 512 px; cálculo de alta resolución en Web Worker. Solo se conserva un conjunto de alta resolución, que se descarga al salir del seguimiento. No depende de imágenes remotas ni de servicios de IA. La cámara encuadra el hemisferio iluminado para inspeccionar el material.
 - **Límites:** desde 0.11 las lunas también se integran como masas independientes; compañeras integradas con condiciones iniciales aproximadas. No se resuelven mareas, relatividad ni dinámica de gas. La evolución estelar y la acreción estadística permanecen aproximadas. El integrador no constituye una herramienta científica de efemérides.
@@ -215,7 +222,7 @@ Las pruebas cubren fuerzas recíprocas, conservación de energía en órbitas re
 
 ## Funciones 0.2
 
-- **Impactos visibles:** representaciones de dos cuerpos convergiendo, flash, escombros y onda de impacto. El destello se asocia a un encuentro estadístico, no a una colisión N-cuerpos detectada visualmente. Máximo de efectos simultáneos para evitar saturación. El contador incluye todos los impactos aunque no todos generen un efecto.
+- **Impactos visibles:** eyección de partículas incandescentes y polvo, con destello breve y sin anillos de onda desde 0.13.1. Los contactos detectados generan el efecto en su punto de contacto; los eventos estadísticos heredados conservan una aproximación ilustrativa. Máximo de efectos simultáneos para evitar saturación. El contador incluye todos los impactos aunque no todos generen un efecto.
 - **Audio opcional:** pulsa «Activar sonido» para habilitar sonificación de impactos con Web Audio. Mismo botón para silenciar. Frecuencia y duración varían con la masa; mezcla limitada y sin descargas de audio. El espacio es vacío: esto es un recurso expresivo, no propagación acústica física. Requiere interacción para que el navegador permita audio.
 - **Explorador lateral:** cuerpos con nombres inventados persistentes, búsqueda, satélites anidados y fichas con masa, radio estimado, órbita, período, temperatura y número de lunas. El listado puede desplazarse. En presets se conservan los nombres reales.
 - **Planetas detallados:** superficies esféricas procedurales con océanos, continentes, nubes, cráteres, hielo o lava; gigantes con bandas y tormentas; Saturno con anillos. Son representaciones artísticas, no mapas ni inferencias sobre la superficie de exoplanetas. Iluminación día/noche desde la estrella.
