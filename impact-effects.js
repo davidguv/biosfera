@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 
+// Keep cosmetic explosions readable at overview distance, without giant near-camera blobs.
+export function impactVisualRadius(radius,distance,fov=50){return Math.max(radius,Math.max(0,distance)*Math.tan(fov*Math.PI/360)*.025);}
+export function configureImpactPoints(material,dust){
+ material.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>',`gl_PointSize = clamp(gl_PointSize, ${dust?'3.0, 12.0':'2.5, 7.0'});\n#include <logdepthbuf_vertex>`);};
+ material.customProgramCacheKey=()=>dust?'impact-dust-pixels-v1':'impact-ejecta-pixels-v1';
+ return material;
+}
+
 export class ImpactEffects {
  constructor(scene,glowMap){this.scene=scene;this.glowMap=glowMap;this.effects=[];this.enabled=false;this.context=null;this.lastSound=-Infinity;this.soundCount=0;this.total=0;this.shake=0;}
  async setAudio(enabled){if(enabled&&!this.context){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw new Error('Audio no disponible');this.context=new Audio();}if(enabled)await this.context.resume();this.enabled=enabled;return enabled;}
@@ -24,7 +32,7 @@ export class ImpactEffects {
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
   const points=new THREE.Points(geo,new THREE.PointsMaterial({map:this.glowMap,alphaTest:.005,vertexColors:true,size:radius*(dust ? .20 : .055),transparent:true,opacity:dust ? .25 : 1,depthWrite:false,blending:dust?THREE.NormalBlending:THREE.AdditiveBlending}));
-  points.frustumCulled=false;group.add(points);return {points,vel,dust};
+  configureImpactPoints(points.material,dust);points.frustumCulled=false;group.add(points);return {points,vel,dust};
  };
  const particles=[makeParticles(240+Math.round(energy*240),false),makeParticles(80,true)];
  const points=particles[0].points,vel=particles[0].vel;
@@ -35,17 +43,17 @@ export class ImpactEffects {
  }
  update(dt,camera){this.shake*=Math.exp(-dt*10);for(const fx of [...this.effects]){fx.t+=dt;const approach=Math.min(1,fx.approachDuration?fx.t/fx.approachDuration:1);for(const inc of fx.incoming)inc.mesh.position.lerpVectors(inc.start,fx.target,approach*approach);if(approach<1){fx.group.visible=false;continue;}fx.group.visible=true;for(const inc of fx.incoming)inc.mesh.visible=false;
  if(!fx.hit){fx.hit=true;const p=fx.target.clone().project(camera);this.sound(fx.energy,p.x);this.shake=Math.max(this.shake,.03+fx.energy*.06);}
- const t=fx.t-fx.approachDuration,fade=Math.max(0,1-t/2.8);
- fx.flash.scale.setScalar((fx.radius*2.5)*Math.exp(-t*10));fx.flash.material.opacity=Math.exp(-t*14);
+ const t=fx.t-fx.approachDuration,fade=Math.max(0,1-t/2.8),visualRadius=impactVisualRadius(fx.radius,camera.position.distanceTo(fx.target),camera.fov);
+ fx.flash.scale.setScalar((visualRadius*2.5)*Math.exp(-t*10));fx.flash.material.opacity=Math.exp(-t*14);
  for(const layer of fx.particles){
   const spread=layer.dust?Math.log1p(t*1.6)/1.6:t;
   layer.points.material.opacity=layer.dust?Math.min(1,t*5)*fade*.24:fade*fade;
   // Cooling incandescent fragments; debris remains ballistic in space.
   layer.points.material.color.setRGB(1,layer.dust?1:Math.max(.15,1-t*.4),layer.dust?1:Math.max(.04,1-t*.9));
-  layer.points.material.size=fx.radius*(layer.dust ? .20 : .055);
+  layer.points.material.size=visualRadius*(layer.dust ? .20 : .055);
   if(layer.dust)layer.points.material.size*=1+t*.9;
   const attr=layer.points.geometry.attributes.position;
-  for(let i=0;i<layer.vel.length;i++){const v=layer.vel[i],d=spread*fx.radius*2;attr.setXYZ(i,v.x*d,v.y*d,v.z*d);}attr.needsUpdate=true;
+  for(let i=0;i<layer.vel.length;i++){const v=layer.vel[i],d=spread*visualRadius*2;attr.setXYZ(i,v.x*d,v.y*d,v.z*d);}attr.needsUpdate=true;
  }
 
  if(t>2.8){this.dispose(fx);this.effects=this.effects.filter(x=>x!==fx);}}

@@ -1,4 +1,4 @@
-# Biosfera · Alpha 0.13.1
+# Biosfera · Alpha 0.13.2
 
 Laboratorio astronómico 3D para navegador en español. Three.js + Vite; sin cuentas, pagos ni recursos gráficos remotos.
 
@@ -22,6 +22,12 @@ Cada push a `main` ejecuta `.github/workflows/pages.yml`: instala dependencias c
 ## Abrir y jugar
 
 Descomprime el ZIP y abre **JUGAR.html** con un navegador moderno y WebGL. Es autocontenido: no hace falta Node ni conexión a un CDN. El guardado local puede variar según la política del navegador con archivos locales.
+
+## Corrección de texturas y visibilidad · 0.13.2
+
+- El normal map provisional del generador era RGB (3 bytes) pero se subía como RGBA (4 bytes). Corregido a `[128,128,255,255]`, con validación de tipo, dimensiones y longitud de todos los buffers antes de crear/actualizar DataTexture; evita `texSubImage2D: ArrayBufferView not big enough`.
+- Las partículas conservan profundidad, pero su tamaño en pantalla se limita a 2,5–7 px (polvo 3–12 px). El radio cosmético del estallido tiene un mínimo dependiente de distancia/campo visual: visible también en panorámica, sin recrear grandes discos al acercarse. No modifica colisiones, masas ni física.
+- La prueba de navegador registra también errores de consola/WebGL y comprueba `getError()` después de las subidas reales de texturas; prueba colisión cercana y Vivero de mundos en vista general. Se espera a un efecto realmente visible (`hit` y edad >0,3 s), no solo al contador: los eventos estadísticos tienen una fase de aproximación invisible.
 
 ## Impactos con partículas · 0.13.1
 

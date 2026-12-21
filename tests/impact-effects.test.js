@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
-import {ImpactEffects} from '../impact-effects.js';
+import {ImpactEffects,impactVisualRadius,configureImpactPoints} from '../impact-effects.js';
 const event={kind:'merge',contact:[0,0,0],a:{mass:1},b:{mass:.3}};
 const camera=new THREE.PerspectiveCamera();camera.position.z=10;camera.updateMatrixWorld();
 const spawn=(effects,e=event)=>effects.spawn(e,new THREE.Vector3(-1,0,0),new THREE.Vector3(1,0,0),new THREE.Vector3(),.4);
@@ -40,7 +40,14 @@ test('particle sizes scale with body radius even in close physical encounter vie
  const effects=new ImpactEffects(new THREE.Scene(),null);
  const a=effects.spawn(event,new THREE.Vector3(),new THREE.Vector3(1,0,0),new THREE.Vector3(),1);
  const b=effects.spawn(event,new THREE.Vector3(),new THREE.Vector3(1,0,0),new THREE.Vector3(),.001);
- effects.update(.2,camera);
+ camera.position.set(0,0,.001);effects.update(.2,camera);
  for(let i=0;i<2;i++)assert.ok(Math.abs(a.particles[i].points.material.size/b.particles[i].points.material.size-1000)<1e-8);
  assert.ok(Math.abs(a.flash.scale.x/b.flash.scale.x-1000)<1e-8);effects.clear();
+});
+
+test('distant explosions retain a bounded screen-space footprint and clamped particle sizes',()=>{
+ assert.equal(impactVisualRadius(1,1),1);assert.ok(impactVisualRadius(.001,100)> .5);
+ const material=configureImpactPoints(new THREE.PointsMaterial(),false),shader={vertexShader:'#include <logdepthbuf_vertex>'};
+ material.onBeforeCompile(shader);assert.match(shader.vertexShader,/clamp\(gl_PointSize, 2.5, 7.0\)/);
+ assert.notEqual(material.customProgramCacheKey(),configureImpactPoints(new THREE.PointsMaterial(),true).customProgramCacheKey());
 });

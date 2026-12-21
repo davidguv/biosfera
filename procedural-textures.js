@@ -1,12 +1,13 @@
 import * as THREE from 'three';
+import {assertRGBABytes,FLAT_NORMAL_RGBA} from './texture-data.js';
 import SurfaceWorker from './surface-worker.js?worker&inline';
 import {planetGenome} from './planet-genome.js';
 const entries=new Map(),waiting=new Set();let worker=null,current=null,primary=null,nextId=1,previewBurst=0;
 const metrics={backend:'wasm-worker',completed:0,cancelled:0,cpuMs:0,wallMs:0};
 let anisotropy=4,maxSize=4096;
 export function configureProcedural(renderer){anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());maxSize=Math.min(innerWidth<700?2048:4096,renderer.capabilities.maxTextureSize);}
-function texture(data,w=1,h=1,srgb=false){const t=new THREE.DataTexture(data,w,h,THREE.RGBAFormat);t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=anisotropy;t.needsUpdate=true;return t;}
-function set(t,data,w,h){t.dispose();t.image={data,width:w,height:h};t.needsUpdate=true;}
+function texture(data,w=1,h=1,srgb=false){const t=new THREE.DataTexture(assertRGBABytes(data,w,h),w,h,THREE.RGBAFormat);t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=anisotropy;t.needsUpdate=true;return t;}
+function set(t,data,w,h){assertRGBABytes(data,w,h);t.dispose();t.image={data,width:w,height:h};t.needsUpdate=true;}
 function apply(entry,result){set(entry.color,result.pixels,result.width,result.height);set(entry.relief,result.packed,result.pw,result.ph);set(entry.normal,result.normals,result.pw,result.ph);set(entry.cloudPack.color,result.clouds,result.cw,result.ch);entry.width=result.width;entry.height=result.height;entry.progress=1;entry.cpuMs=result.cpuMs;entry.wallMs=result.wallMs;if(result.width===128)entry.base=result;}
 function nextWidth(entry){return [128,512,1024,2048,4096].find(w=>w>entry.width&&w<=entry.wanted)||0;}
 function pump(){if(current)return;
@@ -26,7 +27,7 @@ function pump(){if(current)return;
  worker.postMessage({id,key:entry.key,genome:entry.genome,width});
 }
 export function proceduralSurface(body,kind){const genome=planetGenome(body,kind);let entry=entries.get(genome.key);if(entry){if(!entry.error&&nextWidth(entry)){waiting.add(entry);pump();}return entry;}
- entry={key:genome.key,genome,type:kind,source:'Generador procedural WASM',library:false,width:1,height:1,wanted:128,requested:128,progress:0,color:texture(new Uint8Array([...genome.land.map(v=>v*255),255]),1,1,true),relief:texture(new Uint8Array([128,230,0,255])),normal:texture(new Uint8Array([128,128,255])),cloudPack:{library:false,color:texture(new Uint8Array([245,248,255,0]),1,1,true)}};
+ entry={key:genome.key,genome,type:kind,source:'Generador procedural WASM',library:false,width:1,height:1,wanted:128,requested:128,progress:0,color:texture(new Uint8Array([...genome.land.map(v=>v*255),255]),1,1,true),relief:texture(new Uint8Array([128,230,0,255])),normal:texture(FLAT_NORMAL_RGBA.slice()),cloudPack:{library:false,color:texture(new Uint8Array([245,248,255,0]),1,1,true)}};
  entries.set(entry.key,entry);waiting.add(entry);pump();return entry;
 }
 export function setProceduralPrimary(entry,target=maxSize){
